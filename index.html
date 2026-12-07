@@ -2503,13 +2503,18 @@ function parseSheetData(raw) {
         const hdrs = ads[hi].map(h => (h||'').toString().toUpperCase().trim());
         const mc = hdrs.findIndex(h => h === 'MONTH');
         const tc = hdrs.findIndex(h => h === 'TOTAL');
+        const dc = hdrs.findIndex(h => h === 'DESKTOP'), lc = hdrs.findIndex(h => h === 'LTS');
         if (mc !== -1 && tc !== -1) {
           for (let i = hi+1; i < ads.length; i++) {
             const row = ads[i];
             const month = (row[mc]||'').toString().trim().toUpperCase();
             if (!MONTHS.includes(month)) continue;
             const adsTotal = parseInt((row[tc]||'0').toString().replace(/,/g,''),10)||0;
-            if (result[month]) result[month].kpi_submitted = result[month].videos + adsTotal;
+            if (result[month]) {
+              result[month].kpi_submitted = result[month].videos + adsTotal;
+              const n = c => c === -1 ? 0 : parseInt((row[c]||'0').toString().replace(/,/g,''),10)||0;
+              result[month].campaign_ads = { desktop: n(dc), lts: n(lc), total: adsTotal };
+            }
           }
         }
       }
@@ -2728,7 +2733,7 @@ function updateDashboard() {
     cell('Views', fmt(d.views), delta(d.views, prev?.views, true), `${viewsPct}% of ${fmt(KPI_TARGETS.views)}`, paceLevel(viewsPct)) +
     cell('Thruplays', fmt(d.thruplays), delta(d.thruplays, prev?.thruplays, true), `${thruPct}% of ${fmt(KPI_TARGETS.thruplays)}`, paceLevel(thruPct)) +
     cell('Winning videos', d.winning, delta(d.winning, prev?.winning, true), `${d.winning} of ${KPI_TARGETS.winning}`, paceLevel(winPct)) +
-    cell('Submitted', d.kpi_submitted, delta(d.kpi_submitted, prev?.kpi_submitted, true), 'videos posted') +
+    cell('Submitted', d.kpi_submitted, delta(d.kpi_submitted, prev?.kpi_submitted, true), d.campaign_ads?.total ? `${d.videos} Video Log + ${d.campaign_ads.total} Campaign Ads (Desktop ${d.campaign_ads.desktop} · LTS ${d.campaign_ads.lts})` : 'videos posted') +
     cell('Hook rate', (d.avg_hook_rate || 0) + '%', delta(d.avg_hook_rate, prev?.avg_hook_rate), 'average') +
     cell('Hold rate', (d.avg_hold_rate || 0) + '%', delta(d.avg_hold_rate, prev?.avg_hold_rate), 'average');
 
@@ -3073,6 +3078,7 @@ function renderMonthlyResults() {
     <div class="msb-item"><div class="msb-val" style="color:${d.avg_hook_rate>=60?'#62B134':d.avg_hook_rate>=50?'#62B134':d.avg_hook_rate>=40?'#62B134':d.avg_hook_rate>=30?'#D4A72C':'#F87171'}">${d.avg_hook_rate}%</div><div class="msb-label"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v11a3 3 0 0 0 6 0v-3"/></svg> Avg Hook Rate</div></div>
     <div class="msb-item"><div class="msb-val" style="color:#62B134">${d.winning}</div><div class="msb-label">Winning</div></div>
     <div class="msb-item"><div class="msb-val" style="color:#8B8B94">${d.kpi_submitted}</div><div class="msb-label">Videos Submitted</div></div>
+    ${d.campaign_ads?.total ? `<div class="msb-item"><div class="msb-val" style="color:#8B8B94">${d.campaign_ads.total}</div><div class="msb-label">Campaign Ads · Desktop ${d.campaign_ads.desktop} · LTS ${d.campaign_ads.lts}</div></div>` : ''}
     ${liveViewsSummaryHTML_(month, d.all_videos || [], d.views)}
     <div class="msb-item"><div class="msb-val"><span class="status-badge status-${status}">${statusLabel}</span></div><div class="msb-label">KPI Status</div></div>
   `;
