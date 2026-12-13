@@ -5370,7 +5370,12 @@ const msalConfig = {
   }
 };
 
-const msalInstance = new msal.PublicClientApplication(msalConfig);
+// If the MSAL CDN is blocked (ad blocker, bad net), keep the login wall up with a clear error instead of crashing the script.
+const MSAL_MISSING_ = () => Promise.reject(new Error('Hindi nag-load ang Microsoft sign-in. I-off ang ad blocker o i-refresh ang page.'));
+const msalInstance = typeof msal !== 'undefined'
+  ? new msal.PublicClientApplication(msalConfig)
+  : { getAllAccounts: () => [], handleRedirectPromise: () => Promise.resolve(null),
+      loginRedirect: MSAL_MISSING_, acquireTokenRedirect: MSAL_MISSING_, acquireTokenSilent: MSAL_MISSING_, logoutRedirect: MSAL_MISSING_ };
 const msalScopes = ['User.Read'];
 
 async function msalInit() {
