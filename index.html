@@ -2352,8 +2352,14 @@ function subCategoryTag_(e) {
 // count videos tagged to an active creator. Update this list if the roster
 // changes — everything downstream reads from it, nothing else to touch.
 const ACTIVE_CREATORS = ['Tammy Padal', 'Bianca Elisha Sanchez', 'Ana Marie Sartaguda']; // Bianca kept so her past videos still count
+// Other spellings used in the Video Log sheet, mapped to the roster name
+const CREATOR_ALIASES = { 'Ana Sartaguda': 'Ana Marie Sartaguda', 'Ana Marie': 'Ana Marie Sartaguda', 'Ana': 'Ana Marie Sartaguda', 'Bianca': 'Bianca Elisha Sanchez', 'Bianca Sanchez': 'Bianca Elisha Sanchez' };
+function canonicalCreator(name) {
+  const n = String(name || '').trim().replace(/\s+/g, ' ');
+  return CREATOR_ALIASES[n] || n;
+}
 function isActiveCreator(name) {
-  return ACTIVE_CREATORS.includes(String(name || '').trim());
+  return ACTIVE_CREATORS.includes(canonicalCreator(name));
 }
 
 let DATA = {};
@@ -2417,7 +2423,7 @@ function parseSheetData(raw) {
       const authRaw = String(v.authentic||'').trim().toUpperCase();
       const authentic = authRaw==='YES'||authRaw==='TRUE';
       const pillar = String(v.pillar||'').trim().toUpperCase();
-      const creator = String(v.creator||'').trim();
+      const creator = canonicalCreator(v.creator);
       // Skip the row entirely (not just its creator-breakdown entry) if it's
       // not tagged to an active creator — a stale/departed creator's videos
       // must not skew month totals, KPI cards, charts, or any tab that reads
@@ -2463,7 +2469,7 @@ function parseSheetData(raw) {
       const ai=(row[AI_COL]||'').toString().trim().toUpperCase()==='YES';
       const authentic=(row[AUTH_COL]||'').toString().trim().toUpperCase()==='YES';
       const pillar=(row[PILLAR_COL]||'').toString().trim().toUpperCase();
-      const creator=(row[CREATOR_COL]||'').toString().trim();
+      const creator=canonicalCreator(row[CREATOR_COL]);
       // Skip the row entirely (not just its creator-breakdown entry) if it's
       // not tagged to an active creator — see matching comment above.
       if (!isActiveCreator(creator)) continue;
