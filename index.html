@@ -1717,9 +1717,12 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
         <div class="monthly-results-title"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="1"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg> Content Calendar</div>
         <div style="font-size:12px;color:var(--text3);margin-top:6px;">Plan upcoming posts — every entry saves straight to Google Sheets for reference</div>
       </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button onclick="openCalendarForm()" id="calendarAddBtn" style="background:transparent;color:#fff;border:2px solid #62B134;padding:11px 22px;border-radius: 2px;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;">
         + Add to Calendar
       </button>
+      <button onclick="downloadCalendarMonth()" title="Download the month on screen as PDF (uses the filters below)" style="background:transparent;color:var(--text2);border:1px solid var(--border2);padding:11px 18px;border-radius: 2px;font-size:12.5px;font-weight:600;cursor:pointer;">Download month (PDF)</button>
+      </div>
     </div>
 
     <!-- Add / edit form (hidden by default) -->
@@ -1762,6 +1765,7 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
           <option>Project</option>
           <option>Meeting</option>
           <option>Other Task</option>
+          <option>Leave</option>
         </select>
         <select id="calendarFilterSubCategory" onchange="renderContentCalendar()" class="filter-select" aria-label="Sub-category">
           <option value="all">All sub-categories</option>
@@ -1778,6 +1782,7 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
       <span style="font-size:11px;font-weight:600;padding:4px 11px;border-radius: 2px;background:rgba(98,177,52,0.08);color:#62B134;border:1px solid rgba(98,177,52,0.18);">🎬 Content</span>
       <span style="font-size:11px;font-weight:600;padding:4px 11px;border-radius: 2px;background:rgba(139,139,148,0.08);color:#8B8B94;border:1px solid rgba(139,139,148,0.18);">📅 Meeting</span>
       <span style="font-size:11px;font-weight:600;padding:4px 11px;border-radius: 2px;background:rgba(139,139,148,0.08);color:#8B8B94;border:1px solid rgba(139,139,148,0.18);">📌 Other Task</span>
+      <span style="font-size:11px;font-weight:600;padding:4px 11px;border-radius: 2px;background:rgba(139,139,148,0.08);color:#8B8B94;border:1px solid rgba(139,139,148,0.18);">🌴 Leave</span>
     </div>
 
     <!-- Status legend -->
@@ -2346,7 +2351,7 @@ function subCategoryTag_(e) {
 // Creator-level views (Creator Breakdown, Creator Comparison chart) only
 // count videos tagged to an active creator. Update this list if the roster
 // changes — everything downstream reads from it, nothing else to touch.
-const ACTIVE_CREATORS = ['Tammy Padal', 'Bianca Elisha Sanchez'];
+const ACTIVE_CREATORS = ['Tammy Padal', 'Bianca Elisha Sanchez', 'Ana Marie Sartaguda']; // Bianca kept so her past videos still count
 function isActiveCreator(name) {
   return ACTIVE_CREATORS.includes(String(name || '').trim());
 }
@@ -2531,12 +2536,6 @@ async function fetchLiveData() {
     const raw = await res.json();
     DATA = parseSheetData(raw);
     if (calendarLoaded) renderContentCalendar(); // refresh posted-video markers
-    // Show server-side lastUpdated from Apps Script if available
-    if (raw.lastUpdated) {
-      const stampEl = document.getElementById('lastUpdatedStamp');
-      const stampVal = document.getElementById('lastUpdatedValue');
-      if (stampEl && stampVal) { stampEl.style.display = 'inline'; stampVal.textContent = raw.lastUpdated; }
-    }
     const monthSelect = document.getElementById('monthSelect');
     const MONTHS_ORDER = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
     const available = MONTHS_ORDER.filter(m => DATA[m] && DATA[m].videos > 0);
@@ -2548,9 +2547,6 @@ async function fetchLiveData() {
     const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     const timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
     setIconHTML(document.getElementById('lastRefreshed'), '<span class="dot dot-green"></span>', 'Last refreshed: ' + dateStr + ' · ' + timeStr);
-    const stampEl = document.getElementById('lastUpdatedStamp');
-    const stampVal = document.getElementById('lastUpdatedValue');
-    if (stampEl && stampVal) { stampEl.style.display = 'inline'; stampVal.textContent = dateStr + ' at ' + timeStr; }
     hideLoader();
     updateDashboard();
   } catch(err) {
@@ -2667,12 +2663,6 @@ function renderThumbFill(v) {
         <path d="M21 15l-5-4-4 3-3-2-5 4"/>
       </svg>
     </div>`;
-}
-
-function kpiStatusBadge(pct) {
-  if (pct >= 100) return `<span style="color:#62B134;font-size:11px;font-weight:700">✓ ACHIEVED ${pct}%</span>`;
-  if (pct >= 70) return `<span style="color:#8B8B94;font-size:11px;font-weight:700"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 3 20h18L12 4z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none"/></svg> AT RISK ${pct}%</span>`;
-  return `<span style="color:#F87171;font-size:11px;font-weight:700">✗ BEHIND ${pct}%</span>`;
 }
 
 function getVideos(month) {
@@ -4222,7 +4212,6 @@ function analyzeData(month, d) {
   // Best creator
   const creatorList = Object.entries(d.creators).sort((a,b) => b[1].views - a[1].views);
   const topCreator = creatorList[0];
-  const winCreators = Object.entries(d.creators).filter(([n,c]) => c.winning > 0).sort((a,b) => b[1].winning - a[1].winning);
 
   // Top video
   const topVideo = topVids[0];
@@ -4332,8 +4321,6 @@ function analyzeData(month, d) {
 
     const excellentH = hookVids.filter(v=>v.hook_rate>=60);
     const veryStrongH = hookVids.filter(v=>v.hook_rate>=50&&v.hook_rate<60);
-    const goodH = hookVids.filter(v=>v.hook_rate>=40&&v.hook_rate<50);
-    const avgH = hookVids.filter(v=>v.hook_rate>=30&&v.hook_rate<40);
     const weakH = hookVids.filter(v=>v.hook_rate>0&&v.hook_rate<30);
 
     if (excellentH.length > 0) {
@@ -4376,7 +4363,6 @@ function analyzeData(month, d) {
     const excellentHo = holdVids.filter(v=>v.hold_rate>=60);
     const veryStrongHo = holdVids.filter(v=>v.hold_rate>=50&&v.hold_rate<60);
     const goodHo = holdVids.filter(v=>v.hold_rate>=40&&v.hold_rate<50);
-    const avgHo = holdVids.filter(v=>v.hold_rate>=30&&v.hold_rate<40);
     const weakHo = holdVids.filter(v=>v.hold_rate>0&&v.hold_rate<30);
 
     if (excellentHo.length > 0) {
@@ -5656,7 +5642,7 @@ function buildTeamsPill_(ev) {
 setInterval(() => { loadTeamsMeetings(); }, TEAMS_REFRESH_MS);
 
 // ── Posts published by the Post Scheduler (tp-post-scheduler.pages.dev) ─
-// Read-only key: the worker only lets it list posted posts.
+// Read-only key: the worker lists only EasyPC posts that are queued or posted (not failed).
 const SCHEDULER_WORKER_URL = 'https://post-scheduler.tammy-padal.workers.dev';
 const SCHEDULER_READ_TOKEN = 'j3d3M9fEKXM6Yrc43JrV___9OuoqyNYT';
 let schedulerPosts = [];
@@ -5666,7 +5652,7 @@ async function loadSchedulerPosts() {
     const res = await fetch(SCHEDULER_WORKER_URL + '/posts', { headers: { Authorization: 'Bearer ' + SCHEDULER_READ_TOKEN }, cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const { posts } = await res.json();
-    // The scheduler also posts for personal and client pages; the calendar shows EasyPC accounts only
+    // The worker already limits this to EasyPC accounts; the filter stays as a second guard
     schedulerPosts = (posts || []).filter(p => /easy\s*pc/i.test(p.account_name || '')).map(p => {
       const d = new Date(p.scheduled_time * 1000);
       return {
@@ -5677,6 +5663,11 @@ async function loadSchedulerPosts() {
         platform: p.platform,
         account: p.account_name || '',
         url: /^https?:\/\//i.test(p.platform_post_url || '') ? p.platform_post_url : '',
+        posted: p.status === 'posted', // anything else is still in the queue
+        id: p.id,
+        subCategory: p.sub_category || '',
+        creator: p.creator || '',
+        sortKey: String(p.scheduled_time).padStart(12, '0'),
       };
     });
     renderContentCalendar();
@@ -5686,11 +5677,11 @@ async function loadSchedulerPosts() {
 }
 
 function buildSchedulerPill_(p) {
-  const color = '#71717A'; // already posted: gray like Posted entries
+  const color = p.posted ? '#71717A' : '#62B134'; // posted: gray like Posted entries; queued: green
   const card = document.createElement('div');
   card.className = 'cal-entry-pill';
   card.style.cssText = `background:${color}16;border-left:3px solid ${color};cursor:${p.url ? 'pointer' : 'default'};`;
-  card.title = `${p.title} · ${p.platform}${p.account ? ' · ' + p.account : ''} · posted ${p.time} via Post Scheduler`;
+  card.title = `${p.title} · ${p.platform}${p.account ? ' · ' + p.account : ''} · ${p.posted ? 'posted' : 'scheduled'} ${p.time} via Post Scheduler`;
   const title = document.createElement('div');
   title.className = 'cal-entry-title';
   title.textContent = '📤 ' + p.title;
@@ -5699,14 +5690,49 @@ function buildSchedulerPill_(p) {
   const chip = document.createElement('span');
   chip.className = 'cal-entry-chip';
   chip.style.cssText = `background:${color}26;color:${color};`;
-  chip.textContent = `${p.time} · ${p.platform}`;
+  chip.textContent = `${p.posted ? '' : 'Scheduled · '}${p.time} · ${p.platform}`;
   meta.appendChild(chip);
   card.appendChild(title);
   card.appendChild(meta);
   card.onclick = (e) => { e.stopPropagation(); if (p.url) window.open(p.url, '_blank', 'noopener'); };
   const tagSel = videoTagSelectHtml_(p.url, p.title);
   if (tagSel) card.insertAdjacentHTML('beforeend', `<div style="margin-top:4px;">${tagSel}</div>`);
+  if (!p.posted) card.appendChild(schedulerTagControls_(p));
+  else if (p.creator) meta.insertAdjacentHTML('beforeend', `<span class="cal-entry-by">${progressEsc_(p.creator)}</span>`);
   return card;
+}
+
+// Sub-category + creator on a queued post; saved in the Post Scheduler (same fields as its form),
+// for this post and the same post queued on the other EasyPC pages.
+function schedulerTagControls_(p) {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'margin-top:4px;display:flex;flex-direction:column;gap:3px;';
+  wrap.onclick = (e) => e.stopPropagation();
+  const style = 'font-size:10.5px;padding:2px 6px;max-width:100%;';
+  const known = ['Tammy Padal', 'Ana Marie Sartaguda', 'Bianca Elisha Sanchez'];
+  const creators = p.creator && !known.includes(p.creator) ? [...known, p.creator] : known;
+  wrap.innerHTML = `<select class="filter-select" style="${style}" aria-label="Sub-category">${subCategoryOptionsHtml_('', 'Sub-category…', false)}</select>
+    <select class="filter-select" style="${style}" aria-label="Gumawa"><option value="">Gumawa…</option>${creators.map(n => `<option>${progressEsc_(n)}</option>`).join('')}</select>`;
+  const [subSel, whoSel] = wrap.querySelectorAll('select');
+  subSel.value = p.subCategory; whoSel.value = p.creator;
+  const save = async () => {
+    const before = { sub: p.subCategory, who: p.creator };
+    subSel.disabled = whoSel.disabled = true;
+    try {
+      const res = await fetch(`${SCHEDULER_WORKER_URL}/posts/${p.id}/tags`, {
+        method: 'POST', headers: { Authorization: 'Bearer ' + SCHEDULER_READ_TOKEN, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sub_category: subSel.value, creator: whoSel.value }) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      // the worker also tags the same post on the other EasyPC pages, so mirror that here
+      schedulerPosts.filter(x => x.title === p.title && x.sortKey === p.sortKey)
+        .forEach(x => { x.subCategory = subSel.value; x.creator = whoSel.value; });
+    } catch (err) {
+      subSel.value = before.sub; whoSel.value = before.who;
+      alert('Hindi na-save sa Post Scheduler: ' + err.message);
+    } finally { subSel.disabled = whoSel.disabled = false; }
+  };
+  subSel.onchange = save; whoSel.onchange = save;
+  return wrap;
 }
 
 // ── Manual sub-category tags for posted videos ─────────────────────────
@@ -6777,8 +6803,13 @@ function closeCalendarForm() {
 
 async function submitCalendarEntry() {
   const date = document.getElementById('calFieldDate').value;
-  const title = document.getElementById('calFieldTitle').value.trim();
+  const isLeave = document.getElementById('calFieldScheduleType').value === 'Leave';
+  const title = document.getElementById('calFieldTitle').value.trim() || (isLeave ? 'Leave' : '');
 
+  if (isLeave && !document.getElementById('calFieldSavedBy').value.trim()) {
+    alert('Ilagay sa Saved by kung sino ang naka-leave.');
+    return;
+  }
   if (!date || !title) {
     alert('Kailangan ng Date at Topic/Title bago mag-save.');
     return;
@@ -6801,11 +6832,12 @@ async function submitCalendarEntry() {
   };
 
   if (payload.savedBy) lastSavedByName = payload.savedBy;
-  if (WORK_ITEM_TYPES.includes(payload.scheduleType)) {
+  if (WORK_ITEM_TYPES.includes(payload.scheduleType) || isLeave) {
     payload.platform = '';
     payload.contentType = '';
     payload.hookType = '';
   }
+  if (isLeave) { payload.pillar = ''; payload.subCategory = ''; payload.link = ''; }
 
   // Build/append status history — only adds a record when the status actually changed
   const previousEntry = editingCalendarId ? contentCalendar.find(e => e.id === editingCalendarId) : null;
@@ -6903,14 +6935,15 @@ function scheduleTypeMeta(type) {
     'Task':        { color: '#8B8B94', icon: '✅' },
     'Project':     { color: '#8B8B94', icon: '📁' },
     'Meeting':     { color: '#8B8B94', icon: '📅' },
-    'Other Task':  { color: '#8B8B94', icon: '📌' }
+    'Other Task':  { color: '#8B8B94', icon: '📌' },
+    'Leave':       { color: '#8B8B94', icon: '🌴' }
   };
   return map[type] || map['Content'];
 }
 
 // Some older sheet rows hold a timestamp in the Type column; anything that
 // isn't a known type is treated as Content, same as scheduleTypeMeta does.
-const CALENDAR_SCHEDULE_TYPES = ['Content', 'Task', 'Project', 'Meeting', 'Other Task'];
+const CALENDAR_SCHEDULE_TYPES = ['Content', 'Task', 'Project', 'Meeting', 'Other Task', 'Leave'];
 function normScheduleType_(type) { return CALENDAR_SCHEDULE_TYPES.includes(type) ? type : 'Content'; }
 
 // Tasks and Projects use a short workflow instead of the content pipeline,
@@ -6918,17 +6951,27 @@ function normScheduleType_(type) { return CALENDAR_SCHEDULE_TYPES.includes(type)
 const WORK_ITEM_TYPES = ['Task', 'Project'];
 const WORK_ITEM_STATUSES = ['To do', 'In progress', 'Done'];
 const CONTENT_STATUSES = ['Idea', 'Scripting', 'Filming/Design', 'Editing', 'Ready to post', 'Posted', 'Done', 'Scheduled'];
+// Leave: who is out that day (Saved by) and for how long; no content fields, no progress counting
+const LEAVE_STATUSES = ['Whole day', 'Half day'];
 
 function syncCalFormForType(preferredStatus) {
-  const isWorkItem = WORK_ITEM_TYPES.includes(document.getElementById('calFieldScheduleType').value);
+  const type = document.getElementById('calFieldScheduleType').value;
+  const isWorkItem = WORK_ITEM_TYPES.includes(type), isLeave = type === 'Leave';
   const statusSel = document.getElementById('calFieldStatus');
   const keep = preferredStatus || statusSel.value;
-  const options = isWorkItem ? WORK_ITEM_STATUSES : CONTENT_STATUSES;
+  const options = isLeave ? LEAVE_STATUSES : isWorkItem ? WORK_ITEM_STATUSES : CONTENT_STATUSES;
   statusSel.innerHTML = options.map(s => `<option>${s}</option>`).join('');
   statusSel.value = options.includes(keep) ? keep : options[0];
   ['calFieldPlatform', 'calFieldType', 'calFieldHookType'].forEach(id => {
-    document.getElementById(id).parentElement.style.display = isWorkItem ? 'none' : '';
+    document.getElementById(id).parentElement.style.display = (isWorkItem || isLeave) ? 'none' : '';
   });
+  ['calFieldPillar', 'calFieldSubCategory'].forEach(id => {
+    document.getElementById(id).parentElement.style.display = isLeave ? 'none' : '';
+  });
+  // Link shares its wrapper with Notes, so hide only the input and its label
+  const link = document.getElementById('calFieldLink');
+  link.style.display = isLeave ? 'none' : '';
+  link.previousElementSibling.style.display = isLeave ? 'none' : 'block'; // label is display:block inline
 }
 
 /* ── WEEKLY PROGRESS ──
@@ -6940,7 +6983,7 @@ const PROGRESS_DONE_STATUSES = ['Posted', 'Done'];
 const PROGRESS_NOT_STARTED_STATUSES = ['Idea', 'To do'];
 // Only these creators show on Weekly Progress for now. Each one lists the
 // "Saved by" spellings (lowercase) that count as them in the sheet.
-const PROGRESS_VISIBLE_CREATORS = { 'Tammy Padal': ['tammy', 'tammy padal'] };
+const PROGRESS_VISIBLE_CREATORS = { 'Tammy Padal': ['tammy', 'tammy padal'], 'Ana Marie Sartaguda': ['ana', 'ana marie', 'ana marie sartaguda'], 'Bianca Elisha Sanchez': ['bianca', 'bianca elisha', 'bianca elisha sanchez'] };
 const PROGRESS_DEFAULT_SAVED_BY = 'Tammy';
 const PROGRESS_TREND_WEEKS = 12; // weeks listed in the week dropdown
 let progressWeekEnd = null; // the Sunday that closes the selected week
@@ -6974,7 +7017,7 @@ function progressTypeOf_(e) {
 
 function isProgressTask_(e) {
   if (!e || !e.date) return false;
-  if (progressTypeOf_(e) === 'Meeting') return false;
+  if (progressTypeOf_(e) === 'Meeting' || progressTypeOf_(e) === 'Leave') return false;
   return progressCreatorOf_(e) !== null;
 }
 function isProgressDone_(e) { return PROGRESS_DONE_STATUSES.includes(e.status); }
@@ -7133,8 +7176,8 @@ function renderWeeklyProgress() {
     `Mon, ${progressShortDate_(week.startDate)} – Sun, ${progressShortDate_(week.endDate)}, ${week.endDate.getFullYear()}` +
     (isThisWeek ? ' <span class="progress-tag" style="color:var(--green);background:rgba(98,177,52,0.12);">THIS WEEK</span>' : '');
 
-  // Creator filter — hidden while only one creator is visible
-  const creators = Object.keys(PROGRESS_VISIBLE_CREATORS);
+  // Creator filter — only creators with tasks tagged to them; hidden while only one is left
+  const creators = Object.keys(PROGRESS_VISIBLE_CREATORS).filter(name => contentCalendar.some(e => isProgressTask_(e) && progressCreatorOf_(e) === name));
   const select = document.getElementById('progressFilterCreator');
   const selected = select.value || 'all';
   select.innerHTML = '<option value="all">All creators</option>' +
@@ -7302,6 +7345,126 @@ function calendarGoToday() {
   loadTeamsMeetings();
 }
 
+// Entries that pass the calendar's filter dropdowns (shared by the grid and the download)
+function calendarFilteredEntries_() {
+  const v = id => document.getElementById(id).value;
+  const platformFilter = v('calendarFilterPlatform'), statusFilter = v('calendarFilterStatus');
+  const scheduleTypeFilter = v('calendarFilterScheduleType'), savedByFilter = v('calendarFilterSavedBy');
+  const subFilter = v('calendarFilterSubCategory');
+  return contentCalendar.filter(e => {
+    if (platformFilter !== 'all' && e.platform !== platformFilter) return false;
+    if (statusFilter !== 'all' && e.status !== statusFilter) return false;
+    if (scheduleTypeFilter !== 'all' && normScheduleType_(e.scheduleType) !== scheduleTypeFilter) return false;
+    if (savedByFilter !== 'all' && (e.savedBy || '') !== savedByFilter) return false;
+    if (subFilter !== 'all' && subCategoryOf_(e) !== subFilter) return false;
+    return true;
+  });
+}
+
+// "Download month": opens a print-ready page of the month on screen (same filters),
+// with a pending list. No last-month comparison (Tammy asked to leave it out, 2026-12-15). The person saves it as PDF from the print dialog.
+// shortcut: relies on the browser's Save as PDF, upgrade to a PDF library only if people need one-click files.
+function downloadCalendarMonth() {
+  const y = calendarViewDate.getFullYear(), m = calendarViewDate.getMonth();
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const ym = (yy, mm) => toISODate_(yy, mm, 1).slice(0, 7);
+  const thisYm = ym(y, m);
+  const all = calendarFilteredEntries_();
+  const inMonth = key => all.filter(e => String(e.date || '').slice(0, 7) === key);
+  const isLeave = e => normScheduleType_(e.scheduleType) === 'Leave';
+  const leaveCur = inMonth(thisYm).filter(isLeave);
+  const cur = inMonth(thisYm).filter(e => !isLeave(e));
+  const isDone = e => e.status === 'Posted' || e.status === 'Done';
+  const esc = progressEsc_;
+  const entryHtml = e => e._sched
+    ? `<div class="e fb"><b>📤 ${esc(e.title)}</b><span>Scheduled ${esc(e.time)} · FB · ${esc(pageName(e.account))}${e.subCategory ? ' · ' + esc(e.subCategory) : ''}${e.creator ? ' · ' + esc(e.creator) : ''}</span></div>`
+    : isLeave(e)
+    ? `<div class="e leave"><b>🌴 ${esc(e.savedBy || '')} on leave</b><span>${esc(e.status)}</span></div>`
+    : `<div class="e ${isDone(e) ? 'done' : ''}"><b>${esc(e.title || '(no title)')}</b>
+    <span>${esc(e.status)}${e.subCategory ? ' · ' + esc(e.subCategory) : ''}${e.savedBy ? ' · ' + esc(e.savedBy) : ''}</span></div>`;
+  const byDate = {};
+  [...leaveCur, ...cur].forEach(e => (byDate[e.date] = byDate[e.date] || []).push(e));
+  // Queued EasyPC Facebook posts from the Post Scheduler; hidden under filters they can't match, like on the calendar
+  const f = id => document.getElementById(id).value;
+  const fbQueued = ['calendarFilterPlatform', 'calendarFilterSavedBy', 'calendarFilterSubCategory', 'calendarFilterScheduleType'].every(id => f(id) === 'all')
+    && ['all', 'Scheduled'].includes(f('calendarFilterStatus'))
+    ? schedulerPosts.filter(p => !p.posted && p.platform === 'facebook' && p.date.slice(0, 7) === thisYm)
+        .sort((a, b) => (a.date + a.sortKey).localeCompare(b.date + b.sortKey))
+    : [];
+  fbQueued.forEach(p => (byDate[p.date] = byDate[p.date] || []).push(p));
+  const pageName = a => String(a || '').replace(/\s*\(([^)]*?)\s*via zernio\)/i, (_, rest) => rest ? ` (${rest})` : '').trim(); // "EASY PC (Reels via Zernio)" -> "EASY PC (Reels)"
+  const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+  let cells = '<div class="c blank"></div>'.repeat(first);
+  for (let d = 1; d <= days; d++) {
+    const iso = toISODate_(y, m, d);
+    cells += `<div class="c"><div class="n">${d}</div>${(byDate[iso] || []).map(entryHtml).join('')}</div>`;
+  }
+
+  const pending = cur.filter(e => !isDone(e)).sort((a, b) => a.date.localeCompare(b.date));
+  const pendingHtml = pending.length
+    ? `<table><tr><th>Date</th><th>Type</th><th>Title</th><th>Status</th><th>Category</th><th>By</th></tr>${pending.map(e =>
+        `<tr><td>${esc(e.date)}</td><td>${esc(normScheduleType_(e.scheduleType))}</td><td>${esc(e.title)}</td><td>${esc(e.status)}</td><td>${esc(e.subCategory || '')}</td><td>${esc(e.savedBy || '')}</td></tr>`).join('')}</table>`
+    : '<p>Walang pending ngayong buwan.</p>';
+
+  const who = document.getElementById('calendarFilterSavedBy').value;
+  const today = new Date();
+  const docTitle = `Content Calendar ${monthNames[m]} ${y}${who !== 'all' ? ' ' + who : ''} - ${monthNames[today.getMonth()]} ${today.getDate()}, ${today.getFullYear()}`;
+  const w = window.open('', '_blank');
+  if (!w) { alert('Na-block yung bagong tab. I-allow ang pop-ups para ma-download ang calendar.'); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(docTitle)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  body { font-family: 'Open Sans', Arial, sans-serif; color: #0b0b0b; margin: 0; font-size: 10px; }
+  h1 { font-size: 18px; margin: 0 0 2px; } h1 span { color: #62B134; }
+  h2 { font-size: 13px; color: #62B134; margin: 14px 0 6px; }
+  .sub { color: #555; margin-bottom: 8px; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 6px; }
+  th, td { border: 1px solid #ddd; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #62B134; color: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); border-left: 1px solid #ccc; border-top: 1px solid #ccc; }
+  .h { background: #0b0b0b; color: #fff; font-weight: 700; padding: 3px; text-align: center; }
+  .c { border-right: 1px solid #ccc; border-bottom: 1px solid #ccc; min-height: 70px; padding: 2px; break-inside: avoid; }
+  .c.blank { background: #f4f4f4; } .n { font-weight: 700; }
+  .e { border-left: 3px solid #999; padding: 1px 3px; margin-top: 2px; background: #f7f7f7; }
+  .e.done { border-left-color: #62B134; background: #eef7e8; }
+  .e.fb { border-left-color: #62B134; border-style: dashed; background: #fff; }
+  .e.leave { border-left-color: #0b0b0b; background: #fff; border-style: dashed; }
+  .e span { display: block; color: #555; font-size: 9px; }
+  .pagebreak { break-before: page; }
+  @media print { .noprint { display: none; } }
+</style></head><body>
+<p class="noprint" style="background:#62B134;color:#fff;padding:8px;">Piliin ang "Save as PDF" sa print window para ma-download.</p>
+<div id="cal">
+<h1><span>EasyPC</span> Content Calendar: ${monthNames[m]} ${y}</h1>
+<div class="sub">Source: Content Calendar sheet, as of ${today.toLocaleString('en-PH')}${who !== 'all' ? ' · Creator: ' + esc(who) : ' · Lahat ng creator'}. Green = done/posted, gray = pending.</div>
+<div class="grid">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => `<div class="h">${d}</div>`).join('')}${cells}</div>
+</div>
+<div class="pagebreak"></div>
+<h2>Pending ngayong ${monthNames[m]} (${pending.length})</h2>
+${pendingHtml}
+<h2>Naka-schedule sa EasyPC Facebook (${fbQueued.length})</h2>
+${fbQueued.length ? `<table><tr><th>Date</th><th>Time</th><th>Caption (first line)</th><th>Page</th><th>Sub-category</th><th>Gumawa</th></tr>${fbQueued.map(p =>
+  `<tr><td>${esc(p.date)}</td><td>${esc(p.time)}</td><td>${esc(p.title)}</td><td>${esc(pageName(p.account))}</td><td>${esc(p.subCategory || '')}</td><td>${esc(p.creator || '')}</td></tr>`).join('')}</table>`
+  : '<p>Walang naka-schedule na FB post ngayong buwan sa Post Scheduler.</p>'}
+<div class="sub">Scheduled posts: Post Scheduler, as of ${today.toLocaleString('en-PH')}.</div>
+</body></html>`);
+  w.document.close();
+  // Keep the calendar on one A4 landscape page. It is laid out at the printable width
+  // (277mm x 190mm = 1047 x 718px at 96dpi) and shrunk only as much as needed, found by halving:
+  // shrinking also widens it, so it gets shorter faster than the zoom alone suggests.
+  w.onload = () => {
+    const cal = w.document.getElementById('cal'), W = 1047, H = 718;
+    const fits = z => { cal.style.zoom = z; cal.style.width = (W / z) + 'px'; return cal.getBoundingClientRect().height <= H; };
+    if (!fits(1)) {
+      let lo = 0.3, hi = 1; // below 0.3 the text is too small to read anyway
+      for (let i = 0; i < 10; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+      fits(lo);
+    }
+    w.print();
+  };
+}
+
 function renderContentCalendar() {
   const grid = document.getElementById('calendarMonthGrid');
   if (!grid) return;
@@ -7317,14 +7480,7 @@ function renderContentCalendar() {
   const currentSelection = savedBySelect.value;
   savedBySelect.innerHTML = '<option value="all">Everyone</option>' + names.map(n => `<option ${n === currentSelection ? 'selected' : ''}>${n}</option>`).join('');
 
-  const filtered = contentCalendar.filter(e => {
-    if (platformFilter !== 'all' && e.platform !== platformFilter) return false;
-    if (statusFilter !== 'all' && e.status !== statusFilter) return false;
-    if (scheduleTypeFilter !== 'all' && normScheduleType_(e.scheduleType) !== scheduleTypeFilter) return false;
-    if (savedByFilter !== 'all' && (e.savedBy || '') !== savedByFilter) return false;
-    if (subFilter !== 'all' && subCategoryOf_(e) !== subFilter) return false;
-    return true;
-  });
+  const filtered = calendarFilteredEntries_();
 
   const byDate = {};
   filtered.forEach(e => {
@@ -7344,10 +7500,11 @@ function renderContentCalendar() {
     });
   }
 
-  // Scheduler posts are all "Posted", so they hide only under filters they can't match.
+  // Scheduler posts count as "Posted" or (still queued) "Scheduled"; they hide under filters they can't match.
   const schedByDate = {};
-  if (platformFilter === 'all' && (statusFilter === 'all' || statusFilter === 'Posted') && savedByFilter === 'all' && subFilter === 'all' && scheduleTypeFilter === 'all') {
-    schedulerPosts.forEach(p => { (schedByDate[p.date] = schedByDate[p.date] || []).push(p); });
+  if (platformFilter === 'all' && savedByFilter === 'all' && subFilter === 'all' && scheduleTypeFilter === 'all') {
+    schedulerPosts.filter(p => statusFilter === 'all' || statusFilter === (p.posted ? 'Posted' : 'Scheduled'))
+      .forEach(p => { (schedByDate[p.date] = schedByDate[p.date] || []).push(p); });
   }
 
   const year = calendarViewDate.getFullYear();
@@ -7669,7 +7826,7 @@ function renderCalDatePickerGrid() {
     </div>
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;">${cellsHTML}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:10px;color:var(--text3);">
-      <span>🎬 Content</span><span>📅 Meeting</span><span>📌 Other Task</span>
+      <span>🎬 Content</span><span>📅 Meeting</span><span>📌 Other Task</span><span>🌴 Leave</span>
     </div>
   `;
 }
@@ -8620,6 +8777,7 @@ function addViralTopicToCalendar(title) {
             <option>Project</option>
             <option>Meeting</option>
             <option>Other Task</option>
+            <option>Leave</option>
           </select>
         </div>
         <div>
