@@ -55,6 +55,10 @@ $StatePath = Join-Path $Here 'state.json'
 # Finds a data file: config folder first, then anywhere under OneDrive (the
 # folder can move). When it is found somewhere new, config.json is updated.
 function Find-DataFile([string]$name) {
+  # Same spot relative to this folder on every PC (the OneDrive root differs: C:\Users\Tammy vs C:\Users\Creatives),
+  # so two PCs don't keep rewriting config.json at each other
+  $rel = Join-Path $Here ('..\..\..\CONTENT DASHBOARD DATA\' + $name)
+  if (Test-Path -LiteralPath $rel) { return (Resolve-Path -LiteralPath $rel).Path }
   $p = Join-Path $Config.dataFolder $name
   if (Test-Path -LiteralPath $p) { return $p }
   $roots = @($env:OneDriveCommercial, $env:OneDrive) | Where-Object { $_ } | Select-Object -Unique
@@ -77,24 +81,58 @@ function Test-Open([string]$path) {
   return (Test-Path -LiteralPath $lock)
 }
 
+# Two PCs can run this (whichever is on). run.lock in OneDrive lets only one update at a time:
+# claim it, wait for OneDrive to sync, and go only if the claim is still ours.
+# A PC that shuts down mid-run leaves its lock; it counts as free after 60 minutes (the task's time limit).
+$LockPath = Join-Path $Here 'run.lock'
+function Get-RunLock {
+  $me = $env:COMPUTERNAME
+  $cur = Get-Content -LiteralPath $LockPath -Raw -ErrorAction SilentlyContinue
+  if ($cur -and $cur -notmatch ('^' + [regex]::Escape($me) + '\|') -and
+      (Get-Item -LiteralPath $LockPath).LastWriteTime -gt (Get-Date).AddMinutes(-60)) { return $false }
+  [IO.File]::WriteAllText($LockPath, $me + '|' + (Get-Date).ToString('o'), $Utf8)
+  Start-Sleep -Seconds 45
+  $cur = Get-Content -LiteralPath $LockPath -Raw -ErrorAction SilentlyContinue
+  return ($cur -match ('^' + [regex]::Escape($me) + '\|'))
+}
+function Remove-RunLock {
+  $cur = Get-Content -LiteralPath $LockPath -Raw -ErrorAction SilentlyContinue
+  if ($cur -match ('^' + [regex]::Escape($env:COMPUTERNAME) + '\|')) { Remove-Item -LiteralPath $LockPath -ErrorAction SilentlyContinue }
+}
+# The scheduled run has no window, so a stopping error must land in the log or nobody sees it
+trap { Log ('ERROR: ' + $_.Exception.Message + ' (line ' + $_.InvocationInfo.ScriptLineNumber + ')'); Remove-RunLock; break }
+
 $DashPath = Find-DataFile $Config.dashboardFile
 $TrackPath = Find-DataFile $Config.trackerFile
+
+# Within 2 seconds counts as the same save: OneDrive gives the same file a different sub-second
+# time on each PC, so an exact compare made each PC treat the other's update as a new save.
+function Same-Second($a, $b) {
+  if (-not $a -or -not $b) { return $false }
+  return ([Math]::Abs(([DateTime]::Parse($a) - [DateTime]::Parse($b)).TotalSeconds) -le 2)
+}
 
 if ($IfChanged) {
   $last = $null
   if (Test-Path $StatePath) { $last = ([IO.File]::ReadAllText($StatePath, $Utf8) | ConvertFrom-Json).dashboardWriteTime }
   $now = (Get-Item -LiteralPath $DashPath).LastWriteTimeUtc.ToString('o')
-  if ($last -eq $now) {
+  if (Same-Second $last $now) {
     # No new data, but Hook Bank tags left unfinished last time are retried, at most once an hour
     $hookDir = Join-Path $Here '..\..\hook-breakdown'
     $pending = Get-Item -LiteralPath (Join-Path $hookDir 'breakdowns\_sheet\auto-hook-bank.pending') -ErrorAction SilentlyContinue
-    if ($pending -and $pending.LastWriteTime -lt (Get-Date).AddHours(-1)) {
-      Start-Process -FilePath 'node.exe' -ArgumentList 'tools\auto-hook-bank.mjs' -WorkingDirectory (Resolve-Path $hookDir).Path -WindowStyle Hidden -Wait | Out-Null
+    if ($pending -and $pending.LastWriteTime -lt (Get-Date).AddHours(-1) -and (Get-RunLock)) {
+      try { Start-Process -FilePath 'node.exe' -ArgumentList 'tools\auto-hook-bank.mjs' -WorkingDirectory (Resolve-Path $hookDir).Path -WindowStyle Hidden -Wait | Out-Null }
+      finally { Remove-RunLock }
     }
     exit 0
   }
   if (Test-Open $DashPath) { exit 0 }   # still being edited; next run will pick it up
   if (Test-Open $TrackPath) { exit 0 }   # silent: checked every 5 minutes, runs once it is closed
+  if (-not (Get-RunLock)) { exit 0 }    # the other PC is updating; it saves state.json, so this one skips that save
+  # the other PC may have finished this same save while we waited for the lock
+  $last = $null
+  if (Test-Path $StatePath) { $last = ([IO.File]::ReadAllText($StatePath, $Utf8) | ConvertFrom-Json).dashboardWriteTime }
+  if (Same-Second $last $now) { Remove-RunLock; exit 0 }
 }
 
 if (Test-Open $TrackPath) { throw 'Bukas ang tracker sa Excel. Isara mo muna, tapos ulitin.' }
@@ -523,4 +561,5 @@ if (-not $NoUpload -and $Config.uploadUrl) {
     Log ('Hook Bank: ' + $(if ($p.ExitCode -eq 0) { 'tapos' } else { 'may error, tingnan ang auto-hook-bank.log' }))
   } catch { Log ('Hook Bank error: ' + $_) }
 }
+Remove-RunLock
 Log '==== Tapos.'
