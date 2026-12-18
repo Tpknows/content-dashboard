@@ -5811,14 +5811,22 @@ function buildTeamsPill_(ev) {
 setInterval(() => { loadTeamsMeetings(); }, TEAMS_REFRESH_MS);
 
 // ── Posts published by the Post Scheduler (tp-post-scheduler.pages.dev) ─
-// Read-only key: the worker lists only EasyPC posts that are queued or posted (not failed).
+// The worker lists only EasyPC posts that are queued or posted (not failed).
 const SCHEDULER_WORKER_URL = 'https://post-scheduler.tammy-padal.workers.dev';
-const SCHEDULER_READ_TOKEN = 'j3d3M9fEKXM6Yrc43JrV___9OuoqyNYT';
+// The worker checks this signed-in Microsoft ID token against Microsoft's keys, so no shared key sits in the page.
+async function schedulerAuth_() {
+  const account = msalInstance.getAllAccounts()[0];
+  if (!account) throw new Error('Not signed in');
+  const req = { scopes: ['openid', 'profile'], account };
+  let r = await msalInstance.acquireTokenSilent(req);
+  if (!r.idTokenClaims || r.idTokenClaims.exp * 1000 < Date.now() + 5 * 60 * 1000) r = await msalInstance.acquireTokenSilent({ ...req, forceRefresh: true });
+  return 'Bearer ' + r.idToken;
+}
 let schedulerPosts = [];
 
 async function loadSchedulerPosts() {
   try {
-    const res = await fetch(SCHEDULER_WORKER_URL + '/posts', { headers: { Authorization: 'Bearer ' + SCHEDULER_READ_TOKEN }, cache: 'no-store' });
+    const res = await fetch(SCHEDULER_WORKER_URL + '/posts', { headers: { Authorization: await schedulerAuth_() }, cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const { posts } = await res.json();
     // The worker already limits this to EasyPC accounts; the filter stays as a second guard
@@ -5889,7 +5897,7 @@ function schedulerTagControls_(p) {
     subSel.disabled = whoSel.disabled = true;
     try {
       const res = await fetch(`${SCHEDULER_WORKER_URL}/posts/${p.id}/tags`, {
-        method: 'POST', headers: { Authorization: 'Bearer ' + SCHEDULER_READ_TOKEN, 'Content-Type': 'application/json' },
+        method: 'POST', headers: { Authorization: await schedulerAuth_(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ sub_category: subSel.value, creator: whoSel.value }) });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       // the worker also tags the same post on the other EasyPC pages, so mirror that here
