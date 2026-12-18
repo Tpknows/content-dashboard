@@ -391,7 +391,10 @@ try {
   # saved in the "Video Tags" tab of the Calendar Google Sheet, matched by the post ID in VIDEO LINK
   if ($Config.videoTagsUrl) {
     try {
-      $resp = Invoke-RestMethod -Uri ($Config.videoTagsUrl + '?action=list&calendarType=videotags') -TimeoutSec 60
+      # The Calendar backend only answers signed-in users or this service key (kept out of git)
+      $keyFile = Join-Path $Here 'service-key.txt'
+      $keyArg = if (Test-Path $keyFile) { '&key=' + [uri]::EscapeDataString((Get-Content $keyFile -Raw).Trim()) } else { '' }
+      $resp = Invoke-RestMethod -Uri ($Config.videoTagsUrl + '?action=list&calendarType=videotags' + $keyArg) -TimeoutSec 60
       # An old backend answers with Content Calendar rows (they have "platform"); ignore those
       $tags = @{}
       foreach ($e in @($resp.entries)) { if ($e.id -and $e.subCategory -and -not ($e.PSObject.Properties.Name -contains 'platform')) { $tags["$($e.id)"] = "$($e.subCategory)" } }

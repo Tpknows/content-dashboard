@@ -2,3 +2,6 @@ upload-token.txt
 state.json
 backups/
 logs/
+service-key.txt
+pip-numbers.py
+__pycache__/

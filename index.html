@@ -5501,10 +5501,7 @@ async function fetchHookBankSheet() {
   } catch (e) { /* proxy not deployed/reachable yet — Hook Bank tab shows its empty state */ }
 }
 
-// On load, fetch live data
-fetchLiveData();
-fetchZernioThumbnails();
-fetchHookBankSheet();
+// Live data loads in msalOnAuthenticated(): the backends only answer signed-in EasyPC users.
 
 /* ============================================================
    MICROSOFT AUTHENTICATION (MSAL.js)
@@ -5532,6 +5529,27 @@ const msalInstance = typeof msal !== 'undefined'
   : { getAllAccounts: () => [], handleRedirectPromise: () => Promise.resolve(null),
       loginRedirect: MSAL_MISSING_, acquireTokenRedirect: MSAL_MISSING_, acquireTokenSilent: MSAL_MISSING_, logoutRedirect: MSAL_MISSING_ };
 const msalScopes = ['User.Read'];
+
+// The signed-in user's Microsoft ID token. The Apps Script backends and the post-scheduler
+// worker check it against Microsoft's keys, so no shared key has to sit in this public page.
+async function easyPcIdToken_() {
+  const account = msalInstance.getAllAccounts()[0];
+  if (!account) throw new Error('Not signed in');
+  const req = { scopes: ['openid', 'profile'], account };
+  let r = await msalInstance.acquireTokenSilent(req);
+  if (!r.idTokenClaims || r.idTokenClaims.exp * 1000 < Date.now() + 5 * 60 * 1000) r = await msalInstance.acquireTokenSilent({ ...req, forceRefresh: true });
+  return r.idToken;
+}
+// Every Apps Script call carries the token as ?idt= (Apps Script can't read request headers).
+const APPS_SCRIPT_PREFIX_ = 'https://script.google.com/macros/s/';
+const rawFetch_ = window.fetch.bind(window);
+window.fetch = async (input, init) => {
+  if (typeof input === 'string' && input.startsWith(APPS_SCRIPT_PREFIX_)) {
+    try { input += (input.includes('?') ? '&' : '?') + 'idt=' + encodeURIComponent(await easyPcIdToken_()); }
+    catch (e) { /* not signed in: the backend answers Sign in required */ }
+  }
+  return rawFetch_(input, init);
+};
 
 async function msalInit() {
   // Fast path — check existing session first, no delay
@@ -5592,6 +5610,9 @@ function msalOnAuthenticated(account) {
   if (infoEl)   infoEl.style.display  = 'flex';
   if (outBtn)   outBtn.style.display  = 'flex';
   logLoginActivity(account);
+  fetchLiveData();
+  fetchZernioThumbnails();
+  fetchHookBankSheet();
   // Deferred so the rest of the script (calendar state) has finished loading.
   setTimeout(initTeamsCalendar_, 0);
 }
@@ -5813,15 +5834,7 @@ setInterval(() => { loadTeamsMeetings(); }, TEAMS_REFRESH_MS);
 // ── Posts published by the Post Scheduler (tp-post-scheduler.pages.dev) ─
 // The worker lists only EasyPC posts that are queued or posted (not failed).
 const SCHEDULER_WORKER_URL = 'https://post-scheduler.tammy-padal.workers.dev';
-// The worker checks this signed-in Microsoft ID token against Microsoft's keys, so no shared key sits in the page.
-async function schedulerAuth_() {
-  const account = msalInstance.getAllAccounts()[0];
-  if (!account) throw new Error('Not signed in');
-  const req = { scopes: ['openid', 'profile'], account };
-  let r = await msalInstance.acquireTokenSilent(req);
-  if (!r.idTokenClaims || r.idTokenClaims.exp * 1000 < Date.now() + 5 * 60 * 1000) r = await msalInstance.acquireTokenSilent({ ...req, forceRefresh: true });
-  return 'Bearer ' + r.idToken;
-}
+async function schedulerAuth_() { return 'Bearer ' + await easyPcIdToken_(); }
 let schedulerPosts = [];
 
 async function loadSchedulerPosts() {
