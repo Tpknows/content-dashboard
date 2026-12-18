@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Redesign Mockup - December 18, 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0b0b; --card:#161616; --raise:#1f1f1f; --line:rgba(255,255,255,.10); --line2:rgba(255,255,255,.18);
+  --text:#fff; --text2:#b3b3b3; --text3:#949494;
+  --green:#62B134; --red:#F87171;
+  /* tier ramp: label + colour, never colour alone */
+  --t-exc:#62B134; --t-vs:#4DB6AC; --t-good:#8FA8D8; --t-avg:#E0A43A; --t-weak:#F87171;
+  --r:6px;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Open Sans",Arial,sans-serif;font-variant-numeric:tabular-nums}
+::selection{background:rgba(98,177,52,.35)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#333;border-radius:5px}::-webkit-scrollbar-track{background:transparent}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:4px}
+a{color:inherit;text-underline-offset:3px}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--green);color:#000;padding:8px 12px;z-index:9}
+
+.sample{background:#2a2410;color:#f3d28b;font-size:12px;text-align:center;padding:6px 12px;border-bottom:1px solid #4a3d16}
+
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+nav.side{border-right:1px solid var(--line);padding:20px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{font-weight:700;font-size:15px;padding:0 10px 20px;white-space:nowrap}.brand b{color:var(--green)}
+.grp{font-size:12px;color:var(--text3);font-weight:600;padding:16px 10px 6px}
+.side button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:8px 10px;border:0;background:none;color:var(--text2);font:inherit;text-align:left;border-radius:var(--r);cursor:pointer}
+.side button:hover{background:var(--raise);color:var(--text)}
+.side button[aria-current="page"]{background:var(--raise);color:var(--text);font-weight:600;box-shadow:inset 2px 0 0 var(--green)}
+.side svg{width:18px;height:18px;flex:none}
+.side .soon{margin-left:auto;font-size:11px;color:var(--text3)}
+
+main{padding:28px 36px 60px;max-width:1180px;width:100%}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px}
+h1{font-size:24px;line-height:1.2;margin:0;font-weight:700}
+.asof{font-size:12px;color:var(--text3);margin-top:6px}
+.controls{display:flex;gap:8px;align-items:center}
+select,.btn{font:inherit;font-size:13px;color:var(--text);background:var(--raise);border:1px solid var(--line2);border-radius:var(--r);min-height:40px;padding:0 12px}
+.btn{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.btn:hover{border-color:var(--text3)}
+.btn svg{width:16px;height:16px}
+
+/* scoreboard */
+.status{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-radius:var(--r);background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.35);margin-bottom:28px}
+.status svg{width:20px;height:20px;color:var(--red);flex:none;margin-top:2px}
+.status strong{color:var(--red)}
+.status p{margin:2px 0 0;color:var(--text2);font-size:13px}
+h2{font-size:16px;margin:36px 0 12px;font-weight:700}
+.kpis{border-top:1px solid var(--line)}
+.kpi{display:grid;grid-template-columns:180px 1fr 150px;gap:20px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.kpi .name{font-weight:600}.kpi .name small{display:block;font-weight:400;color:var(--text3);font-size:12px}
+.bar{position:relative;height:10px;background:var(--raise);border-radius:5px}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--text2)}
+.bar.ok i{background:var(--green)}.bar.behind i{background:var(--red)}
+.bar .pace{position:absolute;top:-5px;bottom:-5px;width:2px;background:#fff}
+.kpi .val{text-align:right;font-size:13px;color:var(--text2)}.kpi .val b{display:block;color:var(--text);font-size:16px}
+.kpi .val .delta{font-size:12px;color:var(--text3)}
+.legend{font-size:12px;color:var(--text3);margin-top:10px;display:flex;gap:16px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{display:inline-block;width:2px;height:12px;background:#fff}
+
+.mix{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:0 32px}
+.mixrow{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
+.mixrow .bar{grid-column:1/-1;height:6px}
+.mixrow span:last-child{color:var(--text2)}
+
+/* videos */
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
+.seg button{font:inherit;font-size:13px;background:none;border:0;color:var(--text2);min-height:40px;padding:0 14px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line2)}
+.seg button[aria-pressed="true"]{background:var(--raise);color:var(--text);font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:16px}
+th{font-size:12px;font-weight:600;color:var(--text3);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line2);white-space:nowrap}
+td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th.num,td.num{text-align:right}
+tbody tr:hover{background:#121212}
+.rank{color:var(--text3);width:36px}
+.vid{display:flex;gap:14px;align-items:center}
+/* thumbnail slot: real dashboard puts the reel thumbnail <img> here */
+.thumb{flex:none;width:54px;height:72px;border-radius:4px;background:#262626 center/cover;display:grid;place-items:center;color:#555}
+.thumb svg{width:18px;height:18px}
+.title a{font-weight:600;text-decoration:none}.title a:hover{text-decoration:underline}
+.title small{display:block;color:var(--text3);font-size:12px;margin-top:2px}
+.title small b{color:var(--text2);font-weight:600}
+.cat b{display:block;font-weight:600}.cat span{font-size:12px;color:var(--text2)}
+.title .cat-m{display:none}
+.tier{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.25}
+.tier b{font-size:14px}.tier span{font-size:12px}
+.tier[data-t="exc"] span{color:var(--t-exc)}.tier[data-t="vs"] span{color:var(--t-vs)}.tier[data-t="good"] span{color:var(--t-good)}.tier[data-t="avg"] span{color:var(--t-avg)}.tier[data-t="weak"] span{color:var(--t-weak)}
+.win{font-size:12px;font-weight:600;color:var(--green);border:1px solid rgba(98,177,52,.5);border-radius:4px;padding:1px 6px;margin-left:6px}
+.check{font-size:12px;color:var(--t-avg);display:block}
+.tierkey{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text3);margin-top:12px}
+.tierkey span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:var(--c)}
+
+[hidden]{display:none!important}
+.view{animation:in .18s ease-out}
+@keyframes in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.view{animation:none}}
+
+/* phone */
+.mnav{display:none}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr}
+  nav.side{display:none}
+  main{padding:20px 16px 96px}
+  .mnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#111;border-top:1px solid var(--line2);z-index:5}
+  .mnav button{flex:1;min-height:56px;background:none;border:0;color:var(--text2);font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+  .mnav button[aria-current="page"]{color:var(--text);font-weight:600;box-shadow:inset 0 2px 0 var(--green)}
+  .mnav svg{width:20px;height:20px}
+  .kpi{grid-template-columns:1fr auto;gap:8px 12px}
+  .kpi .bar{grid-column:1/-1;grid-row:2}
+  .seg{display:flex;width:100%}.seg button{flex:1;padding:0 6px}
+  thead{display:none}
+  table,tbody,tr,td{display:block}
+  tr{display:grid!important;grid-template-columns:28px 1fr auto auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  td{padding:0;border:0}
+  td.title{grid-column:2/-1}
+  td.rank{grid-row:1/3}
+  td.pillar{display:none}
+  .title .cat-m{display:block}
+  .thumb{width:44px;height:58px}
+  .vid{align-items:flex-start;gap:10px}
+  td.views,td.hook,td.hold{grid-row:2;text-align:left}
+  td.views{grid-column:2}
+  td.views::before,td.hook::before,td.hold::before{display:block;font-size:11px;color:var(--text3);content:attr(data-label)}
+  .tier{align-items:flex-start}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sample" role="note">Mockup lang ito. Sample data ang lahat ng numero at title, hindi galing sa Sheet o sa Meta.</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-score" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="M17 10l4-2v8l-4-2"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-job" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9z"/><rect x="5" y="6" width="14" height="15" rx="2"/><path d="M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-idea" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-hook" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-news" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 17h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+</svg>
+
+<div class="app">
+  <nav class="side" aria-label="Main">
+    <div class="brand">Easy<b>PC</b> Content</div>
+    <div class="grp">Results</div>
+    <button data-view="score" aria-current="page"><svg><use href="#i-score"/></svg>Scoreboard</button>
+    <button data-view="videos"><svg><use href="#i-video"/></svg>Videos</button>
+    <button disabled><svg><use href="#i-table"/></svg>Monthly table<span class="soon">mockup</span></button>
+    <div class="grp">Plan</div>
+    <button disabled><svg><use href="#i-cal"/></svg>Calendar<span class="soon">mockup</span></button>
+    <button disabled><svg><use href="#i-job"/></svg>Job orders<span class="soon">mockup</span></button>
+    <button disabled><svg><use href="#i-idea"/></svg>Ideas and insights<span class="soon">mockup</span></button>
+    <div class="grp">Research</div>
+    <button disabled><svg><use href="#i-hook"/></svg>Hook Bank<span class="soon">mockup</span></button>
+    <button disabled><svg><use href="#i-news"/></svg>Tech News<span class="soon">mockup</span></button>
+  </nav>
+
+  <main id="main">
+    <div class="top">
+      <div>
+        <h1 id="viewTitle">Scoreboard · December 2026</h1>
+        <div class="asof">As of Dec 18, 2026, 8:48 AM · source: Meta Auto-Sync sheet (sample)</div>
+      </div>
+      <div class="controls">
+        <label class="skip" for="month">Month</label>
+        <select id="month"><option>December 2026</option><option>November 2026</option></select>
+        <button class="btn" type="button"><svg><use href="#i-refresh"/></svg>Refresh</button>
+      </div>
+    </div>
+
+    <!-- SCOREBOARD -->
+    <section class="view" id="v-score" aria-labelledby="viewTitle">
+      <div class="status" role="status">
+        <svg><use href="#i-alert"/></svg>
+        <div><strong>Behind sa views.</strong> 1.71M of 3.0M (57%). Day 18 of 31, kaya dapat nasa 58% na.
+          <p>Kailangan ng mga 99K views bawat araw para maabot ang target.</p></div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="name">Views<small>Target 3.0M</small></div>
+          <div class="bar behind" role="img" aria-label="57% of target, pace 58%"><i style="width:57%"></i><span class="pace" style="left:58%"></span></div>
+          <div class="val"><b>1.71M</b><span class="delta">vs Nov same day: +96%</span></div>
+        </div>
+        <div class="kpi">
+          <div class="name">Winning videos<small>Target 20</small></div>
+          <div class="bar behind" role="img" aria-label="4 of 20, pace 11.6"><i style="width:20%"></i><span class="pace" style="left:58%"></span></div>
+          <div class="val"><b>4 of 20</b><span class="delta">vs Nov same day: +1</span></div>
+        </div>
+        <div class="kpi">
+          <div class="name">Avg hook rate<small>Target 40% (Good)</small></div>
+          <div class="bar ok" role="img" aria-label="41.2%, target 40%"><i style="width:69%"></i><span class="pace" style="left:67%"></span></div>
+          <div class="val"><b>41.2%</b><span class="delta">Good tier</span></div>
+        </div>
+        <div class="kpi">
+          <div class="name">Avg hold rate<small>Target 30%</small></div>
+          <div class="bar behind" role="img" aria-label="14.8%, target 30%"><i style="width:25%"></i><span class="pace" style="left:50%"></span></div>
+          <div class="val"><b>14.8%</b><span class="delta">Weak tier</span></div>
+        </div>
+      </div>
+      <div class="legend"><span><i></i> White line = kung saan dapat ka na ngayon (pace o target)</span><span>Red = behind · Green = on track</span></div>
+
+      <h2>Posts vs target, by sub-category</h2>
+      <div class="mix" id="mix"></div>
+    </section>
+
+    <!-- VIDEOS -->
+    <section class="view" id="v-videos" hidden aria-labelledby="viewTitle">
+      <div class="seg" role="group" aria-label="Sort videos by">
+        <button aria-pressed="true" data-sort="views">Views</button>
+        <button aria-pressed="false" data-sort="hook">Hook</button>
+        <button aria-pressed="false" data-sort="hold">Hold</button>
+        <button aria-pressed="false" data-sort="date">Newest</button>
+      </div>
+      <div class="tierkey" aria-hidden="true">
+        <span style="--c:var(--t-exc)">Excellent 60%+</span><span style="--c:var(--t-vs)">Very Strong 50–59%</span><span style="--c:var(--t-good)">Good 40–49%</span><span style="--c:var(--t-avg)">Average 30–39%</span><span style="--c:var(--t-weak)">Weak &lt;30%</span>
+      </div>
+      <table>
+        <caption class="skip">December videos</caption>
+        <thead><tr><th scope="col">#</th><th scope="col">Video</th><th scope="col" class="pillar">Pillar · Sub-category</th><th scope="col" class="num">Views</th><th scope="col" class="num">Hook</th><th scope="col" class="num">Hold</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </main>
+</div>
+
+<nav class="mnav" aria-label="Main">
+  <button data-view="score" aria-current="page"><svg><use href="#i-score"/></svg>Scoreboard</button>
+  <button data-view="videos"><svg><use href="#i-video"/></svg>Videos</button>
+  <button disabled><svg><use href="#i-cal"/></svg>Calendar</button>
+  <button disabled><svg><use href="#i-hook"/></svg>Research</button>
+</nav>
+
+<script>
+// Sample data only. Sub-category names and targets are the real ones from index.html.
+const MIX = [
+  ['Customer and community',10,4],['Service & Technicals',10,6],['Expert Explainer',5,3],
+  ['POV Builds',15,7],['How-to/Fixes',10,5],['Best Local Store Content',10,2],['Campaign',20,9]
+];
+const VIDEOS = [
+  {t:'Sample: Laptop battery health check',d:'2026-12-03',p:'Know',s:'How-to/Fixes',c:'Tammy',v:968400,h:51.5,o:14.0,w:1},
+  {t:'Sample: Budget gaming PC build',d:'2026-12-12',p:'Trust',s:'POV Builds',c:'Tammy',v:412000,h:44.2,o:22.8,w:1},
+  {t:'Sample: Customer pickup sa branch',d:'2026-12-08',p:'Like',s:'Customer and community',c:'Tammy',v:205300,h:62.1,o:29.8,w:1},
+  {t:'Sample: Bakit umiinit ang CPU mo',d:'2026-12-15',p:'Know',s:'Expert Explainer',c:'Tammy',v:188900,h:38.4,o:18.1,w:1},
+  {t:'Sample: Christmas promo teaser',d:'2026-12-01',p:'Like',s:'Campaign',c:'Tammy',v:96400,h:27.9,o:9.6},
+  {t:'Sample: RAM upgrade in 60 seconds',d:'2026-12-10',p:'Know',s:'How-to/Fixes',c:'Tammy',v:74100,h:47.0,o:31.2},
+  {t:'Sample: Unboxing ng bagong monitor',d:'2026-12-14',p:'Like',s:'Best Local Store Content',c:'Tammy',v:51800,h:33.3,o:12.4},
+  {t:'Sample: 2.3K lang? Short clip',d:'2026-12-16',p:'Trust',s:'Service & Technicals',c:'Tammy',v:2300,h:55.0,o:100.0}
+];
+const TIERS=[[60,'exc','Excellent'],[50,'vs','Very Strong'],[40,'good','Good'],[30,'avg','Average'],[0,'weak','Weak']];
+const tier=r=>TIERS.find(([m])=>r>=m);
+const fmtV=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':String(n);
+const fmtD=s=>new Date(s+'T00:00:00+08:00').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'Asia/Manila'});
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function cell(r,label,cls){
+  const [,k,name]=tier(r);
+  const suspect=r>=95?'<span class="check">Check data</span>':'';
+  return `<td class="num ${cls}" data-label="${label}"><span class="tier" data-t="${k}"><b>${r.toFixed(1)}%</b><span>${name}</span>${suspect}</span></td>`;
+}
+function renderRows(key){
+  const s={views:(a,b)=>b.v-a.v,hook:(a,b)=>b.h-a.h,hold:(a,b)=>b.o-a.o,date:(a,b)=>b.d.localeCompare(a.d)}[key];
+  // 95%+ is flagged and sinks to the bottom of rate rankings until someone checks it
+  const bad=x=>(key==='hold'&&x.o>=95)||(key==='hook'&&x.h>=95);
+  const list=[...VIDEOS].sort((a,b)=>bad(a)-bad(b)||s(a,b));
+  document.getElementById('rows').innerHTML=list.map((x,i)=>`<tr>
+    <td class="rank">${i+1}</td>
+    <td class="title"><div class="vid"><span class="thumb" aria-hidden="true"><svg><use href="#i-video"/></svg></span><div>
+      <a href="#" onclick="return false">${esc(x.t)}</a>${x.w?'<span class="win">Winning</span>':''}
+      <small>Posted ${fmtD(x.d)} · by <b>${esc(x.c)}</b></small>
+      <small class="cat-m">${x.p} · ${esc(x.s)}</small></div></div></td>
+    <td class="pillar cat"><b>${x.p}</b><span>${esc(x.s)}</span></td>
+    <td class="num views" data-label="Views">${fmtV(x.v)}</td>
+    ${cell(x.h,'Hook','hook')}${cell(x.o,'Hold','hold')}</tr>`).join('');
+}
+document.getElementById('mix').innerHTML=MIX.map(([n,t,d])=>{
+  const pct=Math.min(100,d/t*100), cls=d/t>=0.58?'ok':'behind';
+  return `<div class="mixrow"><span>${n}</span><span>${d} of ${t}</span><div class="bar ${cls}" role="img" aria-label="${d} of ${t}"><i style="width:${pct}%"></i><span class="pace" style="left:58%"></span></div></div>`;
+}).join('');
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  renderRows(b.dataset.sort);
+}));
+function show(v){
+  document.getElementById('v-score').hidden=v!=='score';
+  document.getElementById('v-videos').hidden=v!=='videos';
+  document.querySelectorAll('[data-view]').forEach(b=>b.dataset.view===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  document.getElementById('viewTitle').textContent=(v==='score'?'Scoreboard':'Videos')+' · December 2026';
+  if(location.hash!=='#'+v) history.replaceState(null,'','#'+v);
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
+renderRows('views');
+show(location.hash==='#videos'?'videos':'score');
+</script>
+</body>
+</html>
