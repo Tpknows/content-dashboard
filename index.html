@@ -859,6 +859,13 @@ html { overflow-x: hidden; }
 .progress-table.compact { font-size: 12px; }
 .progress-table.compact td { padding: 5px 10px; white-space: nowrap; }
 .progress-table.compact th { padding: 6px 10px; }
+/* Card hugs the table, so the few number columns stay close to the names */
+#tab-subcat .monthly-results-header { margin-bottom: 14px; }
+#tab-subcat .card { width: fit-content; max-width: 100%; }
+#subcatNote { width: 0; min-width: 100%; } /* the note wraps to the table, not the other way around */
+#subcatTable { min-width: 0; }
+#subcatTable th, #subcatTable td { padding: 7px 12px; }
+#subcatTable th:first-child { min-width: 150px; }
 .progress-bar { height: 6px; background: var(--surface2); border-radius: 2px; overflow: hidden; min-width: 80px; }
 .progress-bar > span { display: block; height: 100%; background: var(--green); }
 .progress-trend-row { display: grid; grid-template-columns: 150px 1fr 90px; gap: 12px; align-items: center; padding: 6px 0; font-size: 12px; color: var(--text2); }
