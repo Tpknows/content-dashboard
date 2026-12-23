@@ -187,9 +187,15 @@ function New-Column([int]$n) { return ,([Array]::CreateInstance([object], @($n, 
 $excluded = @{}; foreach ($x in $Config.excludeCreators) { $excluded[$x.ToUpper()] = $true }
 
 # ---------------------------------------------------------------- Excel
-$xl = $null; $dashWb = $null; $trackWb = $null
+$xl = $null; $dashWb = $null; $trackWb = $null; $xlPid = [uint32]0
+# Excel edits a copy outside OneDrive. Office 2021 can't coauthor: opened in OneDrive, the tracker can raise
+# "Can't Save Your Changes", which nobody sees in a hidden Excel, and the file then stays locked.
+$WorkDir = Join-Path $env:TEMP ('easypc-tracker-' + $PID)
+$WorkPath = Join-Path $WorkDir (Split-Path $TrackPath -Leaf)
+Add-Type -Namespace EasyPC -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);'
 try {
   $xl = New-Object -ComObject Excel.Application
+  [void][EasyPC.Win]::GetWindowThreadProcessId([IntPtr]$xl.Hwnd, [ref]$xlPid)
   $xl.Visible = $false; $xl.DisplayAlerts = $false; $xl.AskToUpdateLinks = $false; $xl.ScreenUpdating = $false
 
   # ---- 1. read FB DATA
@@ -226,8 +232,11 @@ try {
   Log ('FB DATA: ' + $fb.Count + ' videos')
 
   # ---- 2. read VIDEO LOG
-  $trackWb = $xl.Workbooks.Open($TrackPath, 0, $false)
-  if ($trackWb.ReadOnly) { throw 'Read-only ang tracker (baka bukas sa ibang PC o nagsi-sync pa ang OneDrive). Subukan ulit mamaya.' }
+  New-Item -ItemType Directory -Force $WorkDir | Out-Null
+  Copy-Item -LiteralPath $TrackPath $WorkPath
+  $startHash = (Get-FileHash -LiteralPath $WorkPath).Hash
+  $trackWb = $xl.Workbooks.Open($WorkPath, 0, $false)
+  if ($null -eq $trackWb -or $trackWb.ReadOnly) { throw 'Hindi mabuksan ng Excel ang kopya ng tracker. Subukan ulit mamaya.' }
   $ws = $trackWb.Worksheets.Item('VIDEO LOG')
   $HDR = 4; $FIRST = 5
   $hv = Get-Block $ws.Range($ws.Cells($HDR, 1), $ws.Cells($HDR, 40))
@@ -524,12 +533,25 @@ try {
 
   $trackWb.Save()
   $trackWb.Close($true); $trackWb = $null
+
+  # Put the finished copy back only if nobody touched the tracker meanwhile; otherwise the next run redoes it
+  if ((Test-Open $TrackPath) -or (Get-FileHash -LiteralPath $TrackPath).Hash -ne $startHash) {
+    throw 'Nabago o binuksan ang tracker habang nag-a-update. Hindi ito pinatungan; uulitin sa susunod na run.'
+  }
+  Copy-Item -LiteralPath $WorkPath $TrackPath -Force
+  Log 'Tracker: naibalik na sa OneDrive.'
 }
 finally {
   if ($dashWb) { try { $dashWb.Close($false) } catch {} }
   if ($trackWb) { try { $trackWb.Close($false) } catch {} }
   if ($xl) { try { $xl.Quit() } catch {}; [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl) }
   [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+  # Our own Excel only (by process id): one left behind keeps files locked for every later run
+  if ($xlPid) {
+    $left = Get-Process -Id $xlPid -ErrorAction SilentlyContinue
+    if ($left -and $left.ProcessName -eq 'EXCEL' -and -not $left.WaitForExit(10000)) { Stop-Process -Id $xlPid -Force -ErrorAction SilentlyContinue }
+  }
+  Remove-Item -LiteralPath $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 if ($DryRun) { exit 0 }
