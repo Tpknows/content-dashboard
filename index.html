@@ -859,13 +859,16 @@ html { overflow-x: hidden; }
 .progress-table.compact { font-size: 12px; }
 .progress-table.compact td { padding: 5px 10px; white-space: nowrap; }
 .progress-table.compact th { padding: 6px 10px; }
-/* Card hugs the table, so the few number columns stay close to the names */
+/* Card hugs the table, so the columns stay close together */
 #tab-subcat .monthly-results-header { margin-bottom: 14px; }
 #tab-subcat .card { width: fit-content; max-width: 100%; }
 #subcatNote { width: 0; min-width: 100%; } /* the note wraps to the table, not the other way around */
 #subcatTable { min-width: 0; }
 #subcatTable th, #subcatTable td { padding: 7px 12px; }
-#subcatTable th:first-child { min-width: 150px; }
+#subcatTable th:first-child { min-width: 120px; }
+#subcatTable .subcat-bar { width: 280px; }
+#subcatTable td.num { white-space: nowrap; }
+@media (max-width: 600px) { #subcatTable .subcat-bar { width: auto; } #subcatTable .progress-bar { min-width: 50px; } #subcatTable th, #subcatTable td { padding: 7px 4px; } #subcatTable th:first-child { min-width: 90px; } }
 .progress-bar { height: 6px; background: var(--surface2); border-radius: 2px; overflow: hidden; min-width: 80px; }
 .progress-bar > span { display: block; height: 100%; background: var(--green); }
 .progress-trend-row { display: grid; grid-template-columns: 150px 1fr 90px; gap: 12px; align-items: center; padding: 6px 0; font-size: 12px; color: var(--text2); }
@@ -2079,10 +2082,10 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
     </div>
   </div>
 
-  <!-- SUB-CATEGORIES PER CREATOR TAB -->
+  <!-- SUB-CATEGORIES TAB -->
   <div id="tab-subcat" class="tab-panel">
     <div class="monthly-results-header">
-      <div class="monthly-results-title" id="subcatTitle">Sub-category per creator</div>
+      <div class="monthly-results-title" id="subcatTitle">Sub-categories</div>
     </div>
     <div class="card">
       <div id="subcatNote" style="font-size:12px;color:var(--text3);margin-bottom:14px;"></div>
@@ -5961,35 +5964,32 @@ function rerenderTaggedViews_() {
   try { notifyUntagged_(); } catch (e) {}
 }
 
-// ── Sub-categories tab: posted videos per sub-category, per creator ────
+// ── Sub-categories tab: posted videos per sub-category vs the monthly target ────
 function renderSubCategories() {
   const month = document.getElementById('monthSelect').value;
   const allYear = month === 'ALL_YEAR';
   const vids = allYear ? Object.values(DATA).flatMap(d => d.all_videos || []) : ((DATA[month] || {}).all_videos || []);
-  const creators = ACTIVE_CREATORS.filter(n => vids.some(v => v.creator === n));
-  const rows = [...SUB_CATEGORIES, { name: SUB_CATEGORY_UNASSIGNED }].map(c => ({
-    ...c, list: vids.filter(v => subCategoryOf_({ subCategory: videoSubCategory_(v) }) === c.name)
-  }));
-  const target = SUB_CATEGORIES.reduce((t, c) => t + c.target, 0);
-  const tagged = rows.filter(r => r.target).flatMap(r => r.list);
-  const rowHtml = (label, list, goal, bold) => {
-    const pct = goal ? Math.round(list.length / goal * 100) : null;
-    return `<tr${bold ? ' style="font-weight:700;"' : ''}>
+  const count = name => vids.filter(v => subCategoryOf_({ subCategory: videoSubCategory_(v) }) === name).length;
+  const rows = SUB_CATEGORIES.map(c => ({ name: c.name, n: count(c.name), target: c.target }));
+  const untagged = count(SUB_CATEGORY_UNASSIGNED);
+  const target = rows.reduce((t, r) => t + r.target, 0);
+  // Targets are monthly, so All Year shows counts only
+  const rowHtml = (label, n, goal, status, bold) => `<tr${bold ? ' style="font-weight:700;"' : ''}>
       <td>${progressEsc_(label)}</td>
-      ${creators.map(n => { const k = list.filter(v => v.creator === n).length; return `<td class="num"${k ? '' : ' style="color:var(--text3);"'}>${k}</td>`; }).join('')}
-      <td class="num" style="font-weight:700;">${list.length}</td>
-      ${allYear ? '' : `<td class="num">${goal ? `${goal} <span style="color:${pct >= 100 ? '#62B134' : 'var(--text3)'};">(${pct}%)</span>` : '—'}</td>`}
+      ${allYear ? '' : `<td class="subcat-bar">${goal ? `<div class="progress-bar"><span style="width:${Math.min(100, n / goal * 100)}%;"></span></div>` : ''}</td>`}
+      <td class="num"><b>${n}</b>${goal && !allYear ? ` / ${goal}` : ''}</td>
+      ${allYear ? '' : `<td class="num" style="color:${goal && n >= goal ? 'var(--green)' : 'var(--text3)'};">${status}</td>`}
     </tr>`;
-  };
-  document.getElementById('subcatTitle').textContent = (allYear ? 'All Year' : month.charAt(0) + month.slice(1).toLowerCase()) + ' — Sub-category per creator';
+  document.getElementById('subcatTitle').textContent = (allYear ? 'All Year' : month.charAt(0) + month.slice(1).toLowerCase()) + ' — Sub-categories';
   document.getElementById('subcatNote').textContent = 'Bilang ng posted videos sa Video Log, hindi kasama ang Campaign Ads.'
     + (allYear ? '' : ' Ang target ay para sa buong team kada buwan.')
     + (videoTagsLoaded ? '' : ' Nilo-load pa ang tags, puwede pang magbago ang bilang.');
   document.getElementById('subcatTable').innerHTML = `
-    <thead><tr><th scope="col">Sub-category</th>${creators.map(n => `<th scope="col" class="num">${progressEsc_(n)}</th>`).join('')}<th scope="col" class="num">Total</th>${allYear ? '' : '<th scope="col" class="num">Team target</th>'}</tr></thead>
-    <tbody>${rows.map(r => rowHtml(r.target ? r.name : 'Wala pang tag', r.list, r.target)).join('')}
-    ${rowHtml('Total na may tag', tagged, target, true)}
-    ${rowHtml('Lahat ng videos', vids, null, true)}</tbody>`;
+    <thead><tr><th scope="col">Sub-category</th>${allYear ? '' : '<th scope="col">Progress</th>'}<th scope="col" class="num">${allYear ? 'Posted' : 'Posted / target'}</th>${allYear ? '' : '<th scope="col" class="num">Status</th>'}</tr></thead>
+    <tbody>${rows.map(r => rowHtml(r.name, r.n, r.target, r.n >= r.target ? 'Tapos na' : `Kulang ${r.target - r.n}`)).join('')}
+    ${rowHtml('Wala pang tag', untagged, null, untagged ? 'I-tag muna' : '—')}
+    ${rowHtml('Total na may tag', vids.length - untagged, target, Math.round((vids.length - untagged) / target * 100) + '%', true)}
+    ${rowHtml('Lahat ng videos', vids.length, null, '', true)}</tbody>`;
 }
 
 // ── Untagged sub-category reminder ─────────────────────────────────────
