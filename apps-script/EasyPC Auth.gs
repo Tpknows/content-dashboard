@@ -69,8 +69,10 @@ function easyPcRs256Ok_(signingInput, sigB64, jwk) {
   const exp = easyPcBig_(easyPcB64Bytes_(jwk.e));
   const sig = easyPcBig_(easyPcB64Bytes_(sigB64));
   if (sig >= n) return false;
-  let m = 1n, b = sig % n, x = exp;
-  while (x > 0n) { if (x & 1n) m = (m * b) % n; b = (b * b) % n; x >>= 1n; }
+  // BigInt(1) not 1n: the Apps Script editor rejects BigInt literals on save.
+  const ZERO = BigInt(0), ONE = BigInt(1);
+  let m = ONE, b = sig % n, x = exp;
+  while (x > ZERO) { if (x & ONE) m = (m * b) % n; b = (b * b) % n; x >>= ONE; }
   const nBytes = easyPcB64Bytes_(jwk.n);
   while (nBytes.length && nBytes[0] === 0) nBytes.shift();
   const k = nBytes.length;
