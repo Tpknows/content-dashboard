@@ -1529,6 +1529,7 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
     </div>
     <div class="sidebar-subitems">
       <div class="sidebar-item" onclick="switchTab('monthly', this)"><span class="sidebar-item-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="1"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg></span>Monthly Results</div>
+      <div class="sidebar-item" onclick="switchTab('subcat', this)"><span class="sidebar-item-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="10" y1="4" x2="10" y2="20"/></svg></span>Sub-categories</div>
       <div class="sidebar-item" onclick="switchTab('insights', this)" id="insightsTab"><span class="sidebar-item-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.8 2.8M15.2 15.2 18 18M18 6l-2.8 2.8M8.8 15.2 6 18"/></svg></span>AI Insights</div>
       <div class="sidebar-item" onclick="switchTab('news', this)" id="newsTab"><span class="sidebar-item-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="16" rx="1"/><line x1="7" y1="8" x2="13" y2="8"/><line x1="7" y1="11" x2="13" y2="11"/><line x1="7" y1="14" x2="13" y2="14"/><rect x="17" y="8" width="4" height="9" rx="1"/></svg></span>Tech News<span id="newsBadgeDot" style="display:none;width:7px;height:7px;border-radius:50%;background:#F87171;margin-left:auto;"></span></div>
     </div>
@@ -1627,6 +1628,7 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
     <div class="sidebar-item mobile-nav-item" onclick="switchTab('creative-calendar', this)"><span class="sidebar-item-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 7 0 0 0 0 14h2a2 2 0 0 0 0-4h1a3 3 0 0 0 0-6 9 7 0 0 0-3-4z"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="13" cy="8" r="1" fill="currentColor" stroke="none"/></svg></span>Creative <span id="creativeCountBadgeMobile" style="display:none;background:#e52020;color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius: 2px;margin-left:4px;">0</span></div>
     <div class="sidebar-item mobile-nav-item" onclick="switchTab('viral', this)"><span class="sidebar-item-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-1.2 3-4 4.2-4 8.2a4 4 0 0 0 8 0c0-1.6-.6-2.6-1.4-3.4.1 1.6-.9 1.8-1.6.9-.8-1-.2-2.8-1-5.7z"/></svg></span>Viral Topics</div>
     <div class="sidebar-item mobile-nav-item" onclick="switchTab('monthly', this)"><span class="sidebar-item-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="1"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg></span>Monthly</div>
+    <div class="sidebar-item mobile-nav-item" onclick="switchTab('subcat', this)"><span class="sidebar-item-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="10" y1="4" x2="10" y2="20"/></svg></span>Sub-categories</div>
     <div class="sidebar-item mobile-nav-item" onclick="switchTab('insights', this)"><span class="sidebar-item-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.8 2.8M15.2 15.2 18 18M18 6l-2.8 2.8M8.8 15.2 6 18"/></svg></span>AI Insights</div>
     <div class="sidebar-item mobile-nav-item" onclick="switchTab('news', this)"><span class="sidebar-item-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="16" rx="1"/><line x1="7" y1="8" x2="13" y2="8"/><line x1="7" y1="11" x2="13" y2="11"/><line x1="7" y1="14" x2="13" y2="14"/><rect x="17" y="8" width="4" height="9" rx="1"/></svg></span>Tech News</div>
   </div>
@@ -2067,6 +2069,17 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
         </thead>
         <tbody id="monthlyTableBody"></tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- SUB-CATEGORIES PER CREATOR TAB -->
+  <div id="tab-subcat" class="tab-panel">
+    <div class="monthly-results-header">
+      <div class="monthly-results-title" id="subcatTitle">Sub-category per creator</div>
+    </div>
+    <div class="card">
+      <div id="subcatNote" style="font-size:12px;color:var(--text3);margin-bottom:14px;"></div>
+      <div style="overflow-x:auto;"><table class="progress-table" id="subcatTable"></table></div>
     </div>
   </div>
 
@@ -2771,6 +2784,7 @@ function updateDashboard() {
   const month = document.getElementById('monthSelect').value;
   syncCalendarToMonthFilter(month);
   fetchZernioThumbnails(); // re-scoped to whichever month this just switched to
+  try { renderSubCategories(); } catch (e) {}
   try { notifyUntagged_(); } catch (e) {}
   if (month === 'ALL_YEAR') {
     // For All Year: only refresh the four content tabs, hide KPI section
@@ -3158,20 +3172,6 @@ function liveMonthPosts_(month, logVideos) {
 }
 const postViews_ = p => p.live !== null ? p.live : (p.log ? p.log.views || 0 : 0);
 
-// Summary-bar tile: every post's views for the month (Zernio live count, or the
-// dashboard count for Video Log videos Zernio doesn't have). Hidden until Zernio answers.
-function liveViewsSummaryHTML_(month, vids, recordedTotal) {
-  const posts = liveMonthPosts_(month, vids);
-  if (!posts.some(p => p.live !== null)) return '';
-  const total = posts.reduce((s, p) => s + postViews_(p), 0);
-  const at = zernioAtLabel_();
-  return `<div class="msb-item" title="Lahat ng video posts ngayong buwan (walang stories), kasama ang wala sa Video Log. Galing sa Zernio${at ? ', as of ' + at : ''}.">
-    <div class="msb-val" style="color:#8B8B94">${fmt(total)}</div>
-    <div class="msb-label">Live Views ${liveDeltaHTML_(total - recordedTotal)}</div>
-    <div class="msb-label" style="margin-top:2px;">${posts.length} posts · Zernio${at ? ' · ' + at : ''}</div>
-  </div>`;
-}
-
 function renderMonthlyResults() {
   const month = document.getElementById('monthSelect').value;
   const d = DATA[month];
@@ -3192,7 +3192,6 @@ function renderMonthlyResults() {
     <div class="msb-item"><div class="msb-val" style="color:#62B134">${d.winning}</div><div class="msb-label">Winning</div></div>
     <div class="msb-item"><div class="msb-val" style="color:#8B8B94">${d.kpi_submitted}</div><div class="msb-label">Videos Submitted</div></div>
     ${d.campaign_ads?.total ? `<div class="msb-item"><div class="msb-val" style="color:#8B8B94">${d.campaign_ads.total}</div><div class="msb-label">Campaign Ads · Desktop ${d.campaign_ads.desktop} · LTS ${d.campaign_ads.lts}</div></div>` : ''}
-    ${liveViewsSummaryHTML_(month, d.all_videos || [], d.views)}
     <div class="msb-item"><div class="msb-val"><span class="status-badge status-${status}">${statusLabel}</span></div><div class="msb-label">KPI Status</div></div>
   `;
 
@@ -3754,7 +3753,8 @@ function switchTab(tab, el) {
   if (tab === 'hold') renderHold(month);
   if (tab === 'hookbank') renderHookBank(month);
   if (tab === 'monthly') renderMonthlyResults();
-  if (tab === 'monthly' || tab === 'insights') loadVideoTags();
+  if (tab === 'subcat') renderSubCategories();
+  if (tab === 'monthly' || tab === 'insights' || tab === 'subcat') loadVideoTags();
   if (tab === 'insights') { /* snapshot removed */ }
   if (tab === 'news') {
     if (!newsLoaded) {
@@ -5949,8 +5949,40 @@ function videoTagSelectHtml_(link, title) {
 function rerenderTaggedViews_() {
   try { renderVideos(document.getElementById('monthSelect').value); } catch (e) {}
   try { renderMonthlyResults(); } catch (e) {}
+  try { renderSubCategories(); } catch (e) {}
   try { renderContentCalendar(); } catch (e) {}
   try { notifyUntagged_(); } catch (e) {}
+}
+
+// ── Sub-categories tab: posted videos per sub-category, per creator ────
+function renderSubCategories() {
+  const month = document.getElementById('monthSelect').value;
+  const allYear = month === 'ALL_YEAR';
+  const vids = allYear ? Object.values(DATA).flatMap(d => d.all_videos || []) : ((DATA[month] || {}).all_videos || []);
+  const creators = ACTIVE_CREATORS.filter(n => vids.some(v => v.creator === n));
+  const rows = [...SUB_CATEGORIES, { name: SUB_CATEGORY_UNASSIGNED }].map(c => ({
+    ...c, list: vids.filter(v => subCategoryOf_({ subCategory: videoSubCategory_(v) }) === c.name)
+  }));
+  const target = SUB_CATEGORIES.reduce((t, c) => t + c.target, 0);
+  const tagged = rows.filter(r => r.target).flatMap(r => r.list);
+  const rowHtml = (label, list, goal, bold) => {
+    const pct = goal ? Math.round(list.length / goal * 100) : null;
+    return `<tr${bold ? ' style="font-weight:700;"' : ''}>
+      <td>${progressEsc_(label)}</td>
+      ${creators.map(n => { const k = list.filter(v => v.creator === n).length; return `<td class="num"${k ? '' : ' style="color:var(--text3);"'}>${k}</td>`; }).join('')}
+      <td class="num" style="font-weight:700;">${list.length}</td>
+      ${allYear ? '' : `<td class="num">${goal ? `${goal} <span style="color:${pct >= 100 ? '#62B134' : 'var(--text3)'};">(${pct}%)</span>` : '—'}</td>`}
+    </tr>`;
+  };
+  document.getElementById('subcatTitle').textContent = (allYear ? 'All Year' : month.charAt(0) + month.slice(1).toLowerCase()) + ' — Sub-category per creator';
+  document.getElementById('subcatNote').textContent = 'Bilang ng posted videos sa Video Log, hindi kasama ang Campaign Ads.'
+    + (allYear ? '' : ' Ang target ay para sa buong team kada buwan.')
+    + (videoTagsLoaded ? '' : ' Nilo-load pa ang tags, puwede pang magbago ang bilang.');
+  document.getElementById('subcatTable').innerHTML = `
+    <thead><tr><th scope="col">Sub-category</th>${creators.map(n => `<th scope="col" class="num">${progressEsc_(n)}</th>`).join('')}<th scope="col" class="num">Total</th>${allYear ? '' : '<th scope="col" class="num">Team target</th>'}</tr></thead>
+    <tbody>${rows.map(r => rowHtml(r.target ? r.name : 'Wala pang tag', r.list, r.target)).join('')}
+    ${rowHtml('Total na may tag', tagged, target, true)}
+    ${rowHtml('Lahat ng videos', vids, null, true)}</tbody>`;
 }
 
 // ── Untagged sub-category reminder ─────────────────────────────────────
