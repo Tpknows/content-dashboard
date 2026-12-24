@@ -825,11 +825,12 @@ html { overflow-x: clip; }
 
 /* ── AI CONTENT TAB ── */
 .ai-summary {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 22px;
   margin-bottom: 40px;
 }
+.ai-summary .ai-stat { flex: 1 1 100px; }
 .ai-stat {
   background: var(--card);
   border: 1px solid var(--border);
@@ -1265,7 +1266,6 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
 /* ── RESPONSIVE ── */
 @media (max-width: 900px) {
   .charts-grid { grid-template-columns: 1fr; }
-  .ai-summary { grid-template-columns: repeat(2, 1fr); }
   .hook-summary { grid-template-columns: repeat(2, 1fr); }
   .hold-summary { grid-template-columns: repeat(2, 1fr); }
   .content { padding: 16px; }
@@ -1316,7 +1316,7 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
   .results-table th, .results-table td { padding: 9px 7px; }
 
   /* ── AI CONTENT ── */
-  .ai-summary { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px; }
+  .ai-summary { gap: 10px; margin-bottom: 20px; }
   .ai-stat { padding: 16px 12px; }
   .ai-stat-val { font-size: 22px; }
   .ai-stat-label { font-size: 10px; margin-top: 6px; }
@@ -1364,7 +1364,6 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
 
 @media (max-width: 420px) {
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-  .ai-summary { grid-template-columns: 1fr; }
   .hook-summary { grid-template-columns: 1fr; }
   .hold-summary { grid-template-columns: 1fr; }
   .top10-list { grid-template-columns: 1fr; }
@@ -3100,7 +3099,7 @@ function renderAI(month) {
     <div class="ai-stat"><div class="ai-stat-val">${fmt(total)}</div><div class="ai-stat-label">Live Views (all)</div></div>
     <div class="ai-stat"><div class="ai-stat-val">${posts.length}</div><div class="ai-stat-label">Posts</div></div>
     ${Object.entries(byPlatform).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="ai-stat"><div class="ai-stat-val">${fmt(n)}</div><div class="ai-stat-label">${esc(k)}</div></div>`).join('')}
-    <div style="grid-column:1/-1;font-size:11px;color:var(--text3);">Source: Zernio${at ? ', as of ' + esc(at) : ''}. "Dashboard only" means the post is not in Zernio, so dashboard views are shown.</div>`;
+    <div style="flex-basis:100%;text-align:center;font-size:11px;color:var(--text3);">Source: Zernio${at ? ', as of ' + esc(at) : ''}. "Dashboard only" means the post is not in Zernio, so dashboard views are shown.</div>`;
 
   grid.innerHTML = posts.map((p, i) => {
     const rank = i + 1;
