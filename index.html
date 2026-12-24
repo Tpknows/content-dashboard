@@ -7805,7 +7805,9 @@ function renderContentCalendar() {
     entriesWrap.className = 'cal-entries';
     const dayEntries = [...(teamsByDate[dateStr] || []), ...(byDate[dateStr] || []), ...(schedByDate[dateStr] || [])];
     const MAX_VISIBLE = 3;
-    dayEntries.slice(0, MAX_VISIBLE).forEach(entry => {
+    // Scheduler posts repeat per platform: the cell shows Facebook only, the "+N more" popup lists them all
+    const visible = dayEntries.filter(e => !e._sched || e.platform === 'facebook').slice(0, MAX_VISIBLE);
+    visible.forEach(entry => {
       if (entry._teams) { entriesWrap.appendChild(buildTeamsPill_(entry)); return; }
       if (entry._sched) { entriesWrap.appendChild(buildSchedulerPill_(entry)); return; }
       const color     = calendarStatusColor(entry.status);
@@ -7852,10 +7854,10 @@ function renderContentCalendar() {
       card.onclick = (ev) => { ev.stopPropagation(); openCalViewModal(entry); };
       entriesWrap.appendChild(card);
     });
-    if (dayEntries.length > MAX_VISIBLE) {
+    if (dayEntries.length > visible.length) {
       const morePill = document.createElement('div');
       morePill.className = 'cal-more-pill';
-      morePill.textContent = `+${dayEntries.length - MAX_VISIBLE} more`;
+      morePill.textContent = `+${dayEntries.length - visible.length} more`;
       morePill.onclick = (ev) => {
         ev.stopPropagation();
         openCalDayPopup(dateStr, dayEntries);
