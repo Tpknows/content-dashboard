@@ -4670,13 +4670,44 @@ async function aiInsights_(month, d, prev, prevMonth, ins) {
     .sort((a, b) => b.length - a.length); // longest first, so "Ana Cruz" masks before "Ana"
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const mask = s => creators.reduce((t, n, i) => t.replace(new RegExp(reEsc(n), 'gi'), `Creator ${i + 1}`), String(s || ''));
-  const unmask = s => String(s || '').replace(/Creator (\d+)\b/g, (m, i) => creators[i - 1] || m);
-  const rows = vids.map(v => mask([
-    v.title.slice(0, 90), v.creator || '', v.pillar || '', v.hookType || '', videoSubCategory_(v),
-    n(v.views), v.thruplay_rate, v.hook_rate, v.hold_rate, v.winning ? 'WIN' : '', v.datePosted || ''
+  const unmask = s => String(s || '').replace(/Creator (\d+)\b/g, (m, i) => creators[i - 1] || m)
+    // the AI sometimes leaves a video ID in the text: show the title instead
+    .replace(/\bV(\d+)\b/g, (m, i) => vids[i - 1] ? '"' + vids[i - 1].title.replace(/#\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) + '"' : m);
+  // Videos go in by ID (V1, V2...) so the answer points at a real video instead of retyping its title
+  const flat = (x, len) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, len);
+  const rows = vids.map((v, i) => mask([
+    'V' + (i + 1), flat(v.title.replace(/#\S+/g, ''), 160), v.creator || '', v.pillar || '', v.hookType || '', videoSubCategory_(v),
+    n(v.views), v.thruplay_rate, v.hook_rate, v.hold_rate, v.winning ? 'WIN' : '', (v.datePosted || '') + (inProgress && today - v.dateTimestamp < 7 * 864e5 ? ' NEW' : '')
   ].join(' | '))).join('\n');
-  const openings = mask((ins.top_hooks || []).filter(h => h.opening)
-    .map(h => `- "${h.title.slice(0, 70)}": ${h.opening.slice(0, 150)}`).join('\n')) || '(none)';
+  // What was really said and shown in the first 5 seconds (Hook Bank sheet), matched by post ID
+  const bankById = new Map(hookBankSheetData.filter(h => postIdOf_(h.link)).map(h => [postIdOf_(h.link), h.breakdown || {}]));
+  const bankOf = v => bankById.get(postIdOf_(v.link)) || {};
+  const openings = mask(vids.map((v, i) => {
+    const b = bankOf(v);
+    const bits = [['said', flat(b.said, 180)], ['on-screen text', flat(b.onScreenText, 140)], ['visual', flat(b.visual, 160)],
+      ['sound', flat(b.sound, 80)], ['tone', flat(b.tone, 40)], ['energy', flat(b.energy, 20)],
+      ['first word at', b.firstWordAt ? b.firstWordAt + 's' : '']].filter(([, x]) => x);
+    return bits.length ? `V${i + 1}: ${bits.map(([k, x]) => k + ': ' + x).join(' | ')}` : '';
+  }).filter(Boolean).join('\n')) || '(none)';
+  const noDetails = vids.map((v, i) => bankOf(v).said || bankOf(v).visual ? '' : 'V' + (i + 1)).filter(Boolean).join(', ') || 'none';
+  // Group totals are computed here, because the AI is unreliable at counting and medians
+  const groupTable = (label, keyOf) => {
+    const by = {};
+    vids.forEach(v => { const k = keyOf(v); if (k) (by[k] = by[k] || []).push(v); });
+    const lines = Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([k, list]) => {
+      const total = list.reduce((t, v) => t + v.views, 0);
+      const top = Math.max(...list.map(v => v.views));
+      return `- ${k}: ${list.length} videos, ${list.filter(v => v.winning).length} wins, median views ${n(median('views', list))}, median hook ${median('hook_rate', list)}%, median hold ${median('hold_rate', list)}%, ${pct(total, d.views)} of month views${list.length > 1 ? `, its top video = ${pct(top, total)} of the group's views` : ''}`;
+    });
+    return lines.length ? `By ${label}:\n${lines.join('\n')}` : '';
+  };
+  const groups = mask([
+    groupTable('pillar', v => v.pillar), groupTable('hook type', v => splitHookTypes_(v.hookType)[0]),
+    groupTable('sub-category', videoSubCategory_), groupTable('creator', v => v.creator),
+    groupTable('tone of the opening (only videos with first-5-second details)', v => flat(bankOf(v).tone, 40))
+  ].filter(Boolean).join('\n'));
+  const topVid = vids.reduce((a, b) => b.views > a.views ? b : a);
+  const outlier = `V${vids.indexOf(topVid) + 1} alone has ${n(topVid.views)} views, ${pct(topVid.views, d.views)} of the month. Without it the month has ${n(d.views - topVid.views)} views.`;
   const pv = prev ? (prev.all_videos || []) : [];
   const prevText = prev
     ? `${prevMonth} (complete): ${n(prev.views)} views (${perDay(prev.views, prevMonth)} per day), ${n(prev.thruplays)} thruplays, ${prev.winning} wins, ${prev.kpi_submitted} videos submitted (${perDay(prev.kpi_submitted, prevMonth)} per day), ${prev.videos} videos with data in the Video Log (${perDay(prev.videos, prevMonth)} per day), median hook rate ${median('hook_rate', pv)}%, median hold rate ${median('hold_rate', pv)}%, median thruplay rate ${median('thruplay_rate', pv)}%`
@@ -4696,39 +4727,53 @@ NUMBERS: quote numbers exactly as written above (1.1M, 140.8K, 36%). Never add d
 
 DEFINITIONS: hook rate = % who watched past the first 3 seconds. hold rate = % who kept watching after the hook. thruplay rate = % who watched 15s or to the end. WIN = the sheet's winning flag. Pillars: KNOW = educational, LIKE = relatable, TRUST = credibility. A value of 0 means no data, not zero.
 
-EVERY VIDEO (title | creator | pillar | hook type | sub-category | views | thruplay% | hook% | hold% | win | date posted):
+GROUP TOTALS (already computed, use these instead of counting):
+${groups}
+Biggest video: ${outlier}
+
+EVERY VIDEO (ID | title | creator | pillar | hook type | sub-category | views | thruplay% | hook% | hold% | win | date posted):
 ${rows}
 
-OPENING LINES OF TOP HOOKS (from Hook Bank):
+FIRST 5 SECONDS (from the Hook Bank sheet, which only holds videos with 30%+ hook rate, so a missing ID means no details, not a bad opening):
 ${openings}
+NO DETAILS for: ${noDetails}. For these you know only the title and the numbers.
 
 HOW TO ANALYZE:
-- Explain WHY, not just WHAT. For each pattern, find the cause in the data: hook vs hold vs topic/sub-category vs pillar vs creator vs hook type vs posting date. Compare against this month's own videos (medians, top vs bottom), never against generic benchmarks.
-- Check if a result is a real pattern or one outlier (e.g. one video carrying most of a pillar's views). Say so when the sample is small (1-2 videos).
-- Diagnose videos individually: weak opening (low hook), weak body (good hook, low hold), weak topic/reach (good hook and hold, low views), or strong all through.
-- Every workaround must be specific and doable next month: what to change, in which video type, by whom if the data shows it. Name the video or creator it comes from.
-- Every claim must quote the numbers behind it. Never invent a number, title, creator, product, price or sale. If data is missing, say what is missing.
-- Hook advice must not break these EasyPC rules: no greeting or filler first, no comment card first, no story opening, no cover frame as the only text hook, no voice-only audio, no flat delivery, no promo or product video without a tip angle, first word within 0.3 seconds, avoid skit openings.
+- The reader already sees the numbers on the dashboard. Your job is what they cannot see: the content reason, and what to film next.
+- A metric is never a cause. Do not write "views were low because hold rate was low". Say what in the topic, the words, the visual, the tone or the promise made people stop or leave. Use FIRST 5 SECONDS and the titles as your evidence, and compare winners with similar videos that did not win.
+- You did not watch the videos. Only state as fact what the data shows. If a cause is your reading of it, write "Likely" and say what points to it. For videos under NO DETAILS, never describe their visuals, energy, delivery, greeting or text; judge only the topic and wording of the title. For all videos, never claim something about the middle of the video, pacing or acting.
+- A hold rate of 90% or higher may be a very short clip or a data problem. Do not use it as proof of anything.
+- NEW after the date = posted less than 7 days ago, so its views are still growing. Never call a NEW video a miss because of views; leave it out of the 5 misses.
+- Separate a pattern from an outlier. A pattern needs 3 or more videos. With 1-2 videos write "early sign, N videos". Do not build the plan on the biggest video alone.
+- Diagnose by type: weak opening (low hook), promise not paid off (good hook, low hold), topic too narrow (good hook and hold, low views), or strong all through.
+- Do not repeat yourself. Each finding appears in ONE list only, and the same video may be used as evidence in at most 2 places outside video_diagnosis. Spread the evidence over different videos.
+- Every fix must be ready to use: name the topic, the format and the exact opening line to say or show. Banned as advice because they are too vague: "improve the hook", "make it engaging", "add visuals", "cut fillers", "be direct", "maintain consistency".
+- Never invent a number, title, creator, product, price or sale, and never invent a rule such as "cut every 3 seconds". If data is missing, say what is missing.
+- A sample line or title must not state a fact about EasyPC, a customer or a build that is not in the data (no "our most expensive build", no made-up budget or savings).
+- A target number must be reachable: use the best median already reached by a group of 3 or more videos in GROUP TOTALS, never a single video's result.
+- Hook advice must not break these EasyPC rules: no greeting or filler first, no comment card first, no story opening, no cover frame as the only text hook, no voice-only audio, no flat delivery, no promo or product video without a tip angle, first word within 0.3 seconds, avoid skit openings, never the "illegal to know" format. Never recommend a Story Hook.
 - Do not suggest double-digit sale dates (11.11, 12.12 and the like) or meme content.
+- Outside video_diagnosis, refer to a video by its short title in quotes, never by its ID.
+- Before answering, reread each item. Delete it if it would be just as true for another page or another month.
 
-LANGUAGE (strict): clear, professional business English in short sentences. Keep video titles exactly as written, even when they are in Taglish. No stiff AI phrasing. Keep metric names as they are (views, hook rate, hold rate, thruplay).
+LANGUAGE (strict): clear, professional business English in short sentences, max 2 sentences and 40 words per item. Keep video titles exactly as written, even when they are in Taglish. Sample opening lines are the exception: write them in natural spoken Taglish, the way the titles above sound. Use plain words a content creator says out loud. Do not use: velocity, top-of-funnel, kinetic, leverage, utility, tension, friction, scale, drive, resonate. Keep metric names as they are (views, hook rate, hold rate, thruplay).
 
 Respond with ONLY valid JSON, no markdown, in this exact shape (plain text strings, no HTML):
-{"headline":"ONE short sentence, max 20 words: where we are vs target, with at most 2 numbers",
-"reasons":["2-3 items, each ONE short sentence (max 25 words) giving one cause of the result, with at most 2 numbers"],
-"working":["what worked + why, with numbers"],
-"not_working":["what did not work + why, with numbers"],
-"video_diagnosis":[{"title":"exact title from the data","result":"pumatok or hindi pumatok","why":"cause with numbers","workaround":"specific fix"}],
-"actions":["specific action for next month + the data reason"],
-"dont":["what to stop + the data reason"],
-"top_videos_insight":"what the top videos have in common, with numbers",
-"opportunities":["untapped angle backed by the data"],
-"creator_notes":["per creator: strength, weakness, what to change"],
-"hook_recs":["hook rate finding + fix"],
-"hold_recs":["hold rate finding + fix"],
-"hook_plan":["hook plan item for next month"],
-"script_rules":["one concrete rule for writing the next scripts (opening line, first 3 seconds, pacing, topic, on-screen text or CTA) + the number behind it"]}
-Give 4-6 items per list, 5-8 script_rules, and 8-12 video_diagnosis entries: the strongest and the weakest videos.`;
+{"headline":"ONE short sentence, max 20 words: actual views vs the views target, and wins vs target",
+"reasons":["2-3 items, each ONE short sentence (max 25 words) giving one content cause of the result, with at most 2 numbers"],
+"working":["pattern that worked + the content reason + the evidence"],
+"not_working":["pattern that did not work + the content reason + the evidence"],
+"video_diagnosis":[{"id":"V12","result":"WORKED or MISSED","why":"content cause, with its numbers","workaround":"specific fix or follow-up topic, with a sample opening line in quotes"}],
+"actions":["what to make, how many videos, in which sub-category or format + the reason + the number that will show it worked"],
+"dont":["what to stop + the evidence"],
+"top_videos_insight":"what the top 5 videos share in topic, promise and opening that the bottom 5 do not",
+"opportunities":["a topic or angle that did well in only 1-2 videos and is worth testing again, with a sample title"],
+"creator_notes":["per creator: strongest format, weakest format, one thing to try next"],
+"hook_recs":["what the high-hook openings do in words, text or tone that the low ones do not + a sample opening line"],
+"hold_recs":["which promise or topic kept people watching and which did not + the fix"],
+"hook_plan":["one opening to use next month: hook type, topic, the exact opening line in quotes, and which past video it is modeled on"],
+"script_rules":["one rule a scriptwriter can check with yes or no + the evidence behind it"]}
+Give 3-4 items per list (creator_notes: one per creator), 5 hook_plan items, 5-6 script_rules, and 10 video_diagnosis entries: the 5 most useful wins and the 5 most useful misses. Fewer strong items are better than filler.`;
 
   // Free-tier Gemini returns 503 "high demand" during spikes; wait and retry before giving up
   let ai;
@@ -4761,9 +4806,9 @@ Give 4-6 items per list, 5-8 script_rules, and 8-12 video_diagnosis entries: the
     hook_recs: list(ai.hook_recs), hold_recs: list(ai.hold_recs),
     hook_plan: ai.hook_plan && ai.hook_plan.length ? list(ai.hook_plan) : ins.hook_plan,
     script_rules: list(ai.script_rules),
-    video_diagnosis: (Array.isArray(ai.video_diagnosis) ? ai.video_diagnosis : []).map(x => ({
-      title: esc(x.title), hit: !/hindi/i.test(x.result || ''), why: esc(x.why), workaround: esc(x.workaround),
-      link: (vids.find(v => v.title.slice(0, 90) === unmask(x.title) || v.title === unmask(x.title)) || {}).link || ''
+    video_diagnosis: (Array.isArray(ai.video_diagnosis) ? ai.video_diagnosis : [])
+      .map(x => ({ ...x, v: vids[parseInt(String(x.id || '').replace(/\D/g, ''), 10) - 1] })).filter(x => x.v).map(x => ({
+      title: progressEsc_(flat(x.v.title, 90)), hit: /^\s*worked/i.test(x.result || ''), why: esc(x.why), workaround: esc(x.workaround), link: x.v.link || ''
     })),
     // The diagnosis replaces the fixed-cutoff hidden gem / wasted hook lists
     hidden_gems: [], wasted_hooks: [],
