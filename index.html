@@ -939,14 +939,6 @@ html { overflow-x: clip; }
 .progress-table.compact th { padding: 6px 10px; }
 /* Card hugs the table, so the columns stay close together */
 #tab-subcat .monthly-results-header { margin-bottom: 14px; }
-#tab-subcat .card { width: fit-content; max-width: 100%; }
-#subcatNote { width: 0; min-width: 100%; } /* the note wraps to the table, not the other way around */
-#subcatTable { min-width: 0; }
-#subcatTable th, #subcatTable td { padding: 7px 12px; }
-#subcatTable th:first-child { min-width: 120px; }
-#subcatTable .subcat-bar { width: 280px; }
-#subcatTable td.num { white-space: nowrap; }
-@media (max-width: 600px) { #subcatTable .subcat-bar { width: auto; } #subcatTable .progress-bar { min-width: 50px; } #subcatTable th, #subcatTable td { padding: 7px 4px; } #subcatTable th:first-child { min-width: 90px; } }
 .progress-bar { height: 6px; background: var(--surface2); border-radius:6px; overflow: hidden; min-width: 80px; }
 .progress-bar > span { display: block; height: 100%; background: var(--accent); }
 .progress-trend-row { display: grid; grid-template-columns: 150px 1fr 90px; gap: 12px; align-items: center; padding: 6px 0; font-size: 12px; color: var(--text2); }
@@ -974,6 +966,9 @@ html { overflow-x: clip; }
 .subcat-split tbody th { font-size: 13px; color: var(--text); border-bottom-color: var(--border); }
 .subcat-split tr > :first-child { text-align: left; padding-left: 0; position: sticky; left: 0; background: var(--card); min-width: 118px; font-weight: 600; }
 .subcat-split tr > :last-child { border-left: 1px solid var(--border); font-weight: 800; }
+.subcat-split tr > :last-child { white-space: nowrap; padding-left: 8px; position: sticky; right: 0; background: var(--card); }
+.subcat-split small { font-size: 12px; font-weight: 400; color: var(--text3); }
+.subcat-split td.met { color: var(--green); }
 .subcat-split td span { display: block; min-width: 30px; padding: 7px 4px; border-radius: 5px; font-weight: 600; }
 .subcat-split td span.zero { color: var(--text3); font-weight: 400; }
 .subcat-split tr.untagged > * { color: var(--yellow-text); }
@@ -2250,13 +2245,9 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
   <!-- SUB-CATEGORIES TAB -->
   <div id="tab-subcat" class="tab-panel">
     <div class="monthly-results-header">
-      <div class="monthly-results-title" id="subcatTitle">Sub-categories</div>
+      <div class="monthly-results-title">Sub-categories</div>
     </div>
     <div class="card">
-      <div id="subcatNote" style="font-size:12px;color:var(--text3);margin-bottom:14px;"></div>
-      <div style="overflow-x:auto;"><table class="progress-table" id="subcatTable"></table></div>
-    </div>
-    <div class="card" style="margin-top:20px;">
       <div class="cal-bar" style="margin-bottom:12px;">
         <h3 id="subcatSplitTitle" style="font-size:15px;font-weight:700;color:var(--text);"></h3>
         <div class="cal-seg cal-push" id="subcatSplitView" role="group" aria-label="View">
@@ -6169,40 +6160,27 @@ function rerenderTaggedViews_() {
 }
 
 // ── Sub-categories tab: posted videos per sub-category vs the monthly target ────
+// Ads typed into the CAMPAIGN ADS sheet tab; they count as Campaign but have no creator
+function campaignAdsOf_(month) {
+  if (month === 'ALL_YEAR') return Object.keys(DATA).filter(m => m !== 'ALL_YEAR').reduce((t, m) => t + campaignAdsOf_(m), 0);
+  return DATA[month]?.campaign_ads?.total || 0;
+}
+
 function renderSubCategories() {
   const month = document.getElementById('monthSelect').value;
   const allYear = month === 'ALL_YEAR';
   const vids = allYear ? Object.values(DATA).flatMap(d => d.all_videos || []) : ((DATA[month] || {}).all_videos || []);
   const count = name => vids.filter(v => subCategoryOf_({ subCategory: videoSubCategory_(v) }) === name).length;
-  const rows = SUB_CATEGORIES.map(c => ({ name: c.name, n: count(c.name), target: c.target }));
-  const untagged = count(SUB_CATEGORY_UNASSIGNED);
-  const target = rows.reduce((t, r) => t + r.target, 0);
+  const rows = SUB_CATEGORIES.map(c => ({ name: c.name, n: count(c.name) + (c.name === 'Campaign' ? campaignAdsOf_(month) : 0), target: c.target }));
   const behind = rows.filter(r => r.n < r.target).sort((a, b) => (b.target - b.n) - (a.target - a.n));
   document.getElementById('behindList').innerHTML = allYear ? '<div class="bar-list-empty">Select a month to see its targets.</div>'
     : !videoTagsLoaded ? '<div class="bar-list-empty">Loading sub-category tags...</div>'
     : behind.length ? behind.map(r => `<div class="behind-row${r.n < r.target / 2 ? ' far' : ''}"><span>${progressEsc_(r.name)}</span><b>${r.target - r.n} to go</b></div>`).join('')
     : '<div class="bar-list-empty">All sub-category targets are met.</div>';
-  // Targets are monthly, so All Year shows counts only
-  const rowHtml = (label, n, goal, status, bold) => `<tr${bold ? ' style="font-weight:700;"' : ''}>
-      <td>${progressEsc_(label)}</td>
-      ${allYear ? '' : `<td class="subcat-bar">${goal ? `<div class="progress-bar"><span style="width:${Math.min(100, n / goal * 100)}%;"></span></div>` : ''}</td>`}
-      <td class="num"><b>${n}</b>${goal && !allYear ? ` / ${goal}` : ''}</td>
-      ${allYear ? '' : `<td class="num" style="color:${goal && n >= goal ? 'var(--green)' : 'var(--text3)'};">${status}</td>`}
-    </tr>`;
-  document.getElementById('subcatTitle').textContent = (allYear ? 'All Year' : month.charAt(0) + month.slice(1).toLowerCase()) + ' — Sub-categories';
-  document.getElementById('subcatNote').textContent = 'Posted videos in the Video Log, excluding Campaign Ads.'
-    + (allYear ? '' : ' Targets are for the whole team per month.')
-    + (videoTagsLoaded ? '' : ' Tags are still loading, so counts may change.');
-  document.getElementById('subcatTable').innerHTML = `
-    <thead><tr><th scope="col">Sub-category</th>${allYear ? '' : '<th scope="col">Progress</th>'}<th scope="col" class="num">${allYear ? 'Posted' : 'Posted / target'}</th>${allYear ? '' : '<th scope="col" class="num">Status</th>'}</tr></thead>
-    <tbody>${rows.map(r => rowHtml(r.name, r.n, r.target, r.n >= r.target ? 'Complete' : `${r.target - r.n} to go`)).join('')}
-    ${rowHtml('Not tagged yet', untagged, null, untagged ? 'Needs tags' : '—')}
-    ${rowHtml('Total tagged', vids.length - untagged, target, Math.round((vids.length - untagged) / target * 100) + '%', true)}
-    ${rowHtml('All videos', vids.length, null, '', true)}</tbody>`;
   renderSubcatSplit_(month, vids);
 }
 
-// Same counts as the table above, split by creator (chosen month) or by month (chosen creator)
+// Posted videos per sub-category, split by creator (chosen month) or by month (everyone or one creator)
 let subcatSplitView = 'creator', subcatSplitPerson = '';
 function setSubcatSplit(view) { subcatSplitView = view; renderSubCategories(); }
 function renderSubcatSplit_(month, vids) {
@@ -6212,39 +6190,45 @@ function renderSubcatSplit_(month, vids) {
   const allVids = months.flatMap(m => (DATA[m] || {}).all_videos || []);
   const creatorsOf = list => [...new Set(list.map(v => v.creator))].sort();
   const everyone = creatorsOf(allVids);
-  if (!everyone.includes(subcatSplitPerson)) subcatSplitPerson = everyone[0] || '';
+  if (!everyone.includes(subcatSplitPerson)) subcatSplitPerson = ''; // '' = everyone
 
   document.querySelectorAll('#subcatSplitView button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === subcatSplitView)));
   const people = document.getElementById('subcatSplitPeople');
   people.style.display = byMonth ? '' : 'none';
   people.innerHTML = '';
-  everyone.forEach(name => {
+  ['', ...everyone].forEach(name => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = name;
+    b.textContent = name || 'Everyone';
     b.setAttribute('aria-pressed', String(name === subcatSplitPerson));
     b.onclick = () => { subcatSplitPerson = name; renderSubCategories(); };
     people.appendChild(b);
   });
 
   const cols = byMonth
-    ? months.map(m => ({ label: titleCase(m).slice(0, 3), vids: ((DATA[m] || {}).all_videos || []).filter(v => v.creator === subcatSplitPerson) }))
-    : creatorsOf(vids).map(name => ({ label: name, vids: vids.filter(v => v.creator === name) }));
-  document.getElementById('subcatSplitTitle').textContent = byMonth ? `${subcatSplitPerson} per month` : `${month === 'ALL_YEAR' ? 'All Year' : titleCase(month)} by creator`;
-  document.getElementById('subcatSplitNote').textContent = 'Posted videos. Darker green means more videos.' + (videoTagsLoaded ? '' : ' Tags are still loading, so counts may change.');
+    ? months.map(m => ({ label: titleCase(m).slice(0, 3), vids: ((DATA[m] || {}).all_videos || []).filter(v => !subcatSplitPerson || v.creator === subcatSplitPerson), ads: subcatSplitPerson ? 0 : campaignAdsOf_(m) }))
+    : creatorsOf(vids).map(name => ({ label: name, vids: vids.filter(v => v.creator === name), ads: 0 }));
+  if (!byMonth && campaignAdsOf_(month)) cols.push({ label: 'Campaign Ads', vids: [], ads: campaignAdsOf_(month) });
+  document.getElementById('subcatSplitTitle').textContent = byMonth ? `${subcatSplitPerson || 'Everyone'} per month` : `${month === 'ALL_YEAR' ? 'All Year' : titleCase(month)} by creator`;
+  const showTarget = !byMonth && month !== 'ALL_YEAR'; // targets are for the whole team, per month
+  document.getElementById('subcatSplitNote').textContent = (byMonth && subcatSplitPerson
+    ? 'Posted videos in the Video Log. Campaign Ads have no creator in the sheet, so they are only under Everyone.'
+    : 'Posted videos in the Video Log, plus Campaign Ads from the sheet under Campaign.')
+    + (showTarget ? ' Total is posted / team target.' : '') + (videoTagsLoaded ? '' : ' Tags are still loading, so counts may change.');
 
   const names = [...SUB_CATEGORIES.map(c => c.name), SUB_CATEGORY_UNASSIGNED];
-  const rows = names.map(name => cols.map(c => c.vids.filter(v => subCategoryOf_({ subCategory: videoSubCategory_(v) }) === name).length));
+  const rows = names.map(name => cols.map(c => c.vids.filter(v => subCategoryOf_({ subCategory: videoSubCategory_(v) }) === name).length + (name === 'Campaign' ? c.ads : 0)));
   const max = Math.max(1, ...rows.slice(0, -1).flat());
   const sum = list => list.reduce((t, n) => t + n, 0);
   document.getElementById('subcatSplitTable').innerHTML = !cols.length ? '<tbody><tr><td>No videos yet.</td></tr></tbody>' : `
     <thead><tr><th scope="col">Sub-category</th>${cols.map(c => `<th scope="col">${esc(c.label)}</th>`).join('')}<th scope="col">Total</th></tr></thead>
     <tbody>${rows.map((row, i) => {
       const untagged = names[i] === SUB_CATEGORY_UNASSIGNED;
+      const goal = showTarget && !untagged ? SUB_CATEGORIES[i].target : 0;
       return `<tr${untagged ? ' class="untagged"' : ''}><th scope="row">${untagged ? 'Not tagged yet' : esc(names[i].replace(/ \(.*\)/, ''))}</th>${row.map(n =>
-        `<td><span${n ? (untagged ? '' : ` style="background:rgba(98,177,52,${(0.1 + 0.38 * n / max).toFixed(2)});"`) : ' class="zero"'}>${n}</span></td>`).join('')}<td>${sum(row)}</td></tr>`;
+        `<td><span${n ? (untagged ? '' : ` style="background:rgba(98,177,52,${(0.1 + 0.38 * n / max).toFixed(2)});"`) : ' class="zero"'}>${n}</span></td>`).join('')}<td${goal && sum(row) >= goal ? ' class="met"' : ''}>${sum(row)}${goal ? `<small> / ${goal}</small>` : ''}</td></tr>`;
     }).join('')}
-    <tr class="total"><th scope="row">All videos</th>${cols.map(c => `<td>${c.vids.length}</td>`).join('')}<td>${sum(cols.map(c => c.vids.length))}</td></tr></tbody>`;
+    <tr class="total"><th scope="row">All videos</th>${cols.map(c => `<td>${c.vids.length + c.ads}</td>`).join('')}<td>${sum(cols.map(c => c.vids.length + c.ads))}${showTarget ? `<small> / ${sum(SUB_CATEGORIES.map(c => c.target))}</small>` : ''}</td></tr></tbody>`;
 }
 
 // ── Untagged sub-category reminder ─────────────────────────────────────
