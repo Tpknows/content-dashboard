@@ -2049,6 +2049,7 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
         <option value="KNOW">Know</option>
         <option value="LIKE">Like</option>
         <option value="TRUST">Trust</option>
+        <option value="ASPIRATION">Aspiration</option>
       </select>
       <select class="filter-select" id="winFilter" onchange="renderMonthlyResults()">
         <option value="">All Videos</option>
@@ -2913,9 +2914,10 @@ function updateDashboard() {
   const vBadge = document.getElementById('viewsChartBadge');
   if (vBadge) vBadge.textContent = fmt(d.views) + ' views in ' + prevLabelOf_(month) + (inProgress ? ` · day ${today.getDate()} of ${daysIn(month)}` : '');
 
-  const pillarRows = ['KNOW', 'LIKE', 'TRUST'].map(p => {
+  // Every pillar in the data, so the list adds up to the month's views (e.g. ASPIRATION)
+  const pillarRows = [...new Set(['KNOW', 'LIKE', 'TRUST', ...(d.all_videos || []).map(v => v.pillar)])].map(p => {
     const vs = (d.all_videos || []).filter(v => v.pillar === p);
-    return { label: p.charAt(0) + p.slice(1).toLowerCase(), value: vs.reduce((s, v) => s + v.views, 0), note: vs.length + ' videos' };
+    return { label: p ? p.charAt(0) + p.slice(1).toLowerCase() : 'No pillar', value: vs.reduce((s, v) => s + v.views, 0), note: vs.length + ' videos' };
   });
   document.getElementById('pillarList').innerHTML = barList_(pillarRows, r => fmt(r.value), 'Pillar', 'Views');
 
@@ -5676,6 +5678,7 @@ function msalOnAuthenticated(account) {
   fetchLiveData();
   fetchZernioThumbnails();
   fetchHookBankSheet();
+  loadVideoTags(); // the Overview's Behind target list counts these tags
   // Deferred so the rest of the script (calendar state) has finished loading.
   setTimeout(initTeamsCalendar_, 0);
 }
@@ -6028,6 +6031,7 @@ function renderSubCategories() {
   const target = rows.reduce((t, r) => t + r.target, 0);
   const behind = rows.filter(r => r.n < r.target).sort((a, b) => (b.target - b.n) - (a.target - a.n));
   document.getElementById('behindList').innerHTML = allYear ? '<div class="bar-list-empty">Select a month to see its targets.</div>'
+    : !videoTagsLoaded ? '<div class="bar-list-empty">Loading sub-category tags...</div>'
     : behind.length ? behind.map(r => `<div class="behind-row${r.n < r.target / 2 ? ' far' : ''}"><span>${progressEsc_(r.name)}</span><b>${r.target - r.n} to go</b></div>`).join('')
     : '<div class="bar-list-empty">All sub-category targets are met.</div>';
   // Targets are monthly, so All Year shows counts only
