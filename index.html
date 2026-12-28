@@ -6165,6 +6165,10 @@ function campaignAdsOf_(month) {
   if (month === 'ALL_YEAR') return Object.keys(DATA).filter(m => m !== 'ALL_YEAR').reduce((t, m) => t + campaignAdsOf_(m), 0);
   return DATA[month]?.campaign_ads?.total || 0;
 }
+function campaignAdsByOf_(month, key) {
+  if (month === 'ALL_YEAR') return Object.keys(DATA).filter(m => m !== 'ALL_YEAR').reduce((t, m) => t + campaignAdsByOf_(m, key), 0);
+  return DATA[month]?.campaign_ads?.[key] || 0;
+}
 
 function renderSubCategories() {
   const month = document.getElementById('monthSelect').value;
@@ -6208,12 +6212,15 @@ function renderSubcatSplit_(month, vids) {
   const cols = byMonth
     ? months.map(m => ({ label: titleCase(m).slice(0, 3), vids: ((DATA[m] || {}).all_videos || []).filter(v => !subcatSplitPerson || v.creator === subcatSplitPerson), ads: subcatSplitPerson ? 0 : campaignAdsOf_(m) }))
     : creatorsOf(vids).map(name => ({ label: name, vids: vids.filter(v => v.creator === name), ads: 0 }));
-  if (!byMonth && campaignAdsOf_(month)) cols.push({ label: 'Campaign Ads', vids: [], ads: campaignAdsOf_(month) });
+  if (!byMonth && campaignAdsOf_(month)) {
+    cols.push({ label: 'Desktop', vids: [], ads: campaignAdsByOf_(month, 'desktop') });
+    cols.push({ label: 'LTS', vids: [], ads: campaignAdsByOf_(month, 'lts') });
+  }
   document.getElementById('subcatSplitTitle').textContent = byMonth ? `${subcatSplitPerson || 'Everyone'} per month` : `${month === 'ALL_YEAR' ? 'All Year' : titleCase(month)} by creator`;
   const showTarget = !byMonth && month !== 'ALL_YEAR'; // targets are for the whole team, per month
   document.getElementById('subcatSplitNote').textContent = (byMonth && subcatSplitPerson
     ? 'Posted videos in the Video Log. Campaign Ads have no creator in the sheet, so they are only under Everyone.'
-    : 'Posted videos in the Video Log, plus Campaign Ads from the sheet under Campaign.')
+    : 'Posted videos in the Video Log, plus Campaign Ads (Desktop, LTS) from the sheet under Campaign.')
     + (showTarget ? ' Total is posted / team target.' : '') + (videoTagsLoaded ? '' : ' Tags are still loading, so counts may change.');
 
   const names = [...SUB_CATEGORIES.map(c => c.name), SUB_CATEGORY_UNASSIGNED];
