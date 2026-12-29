@@ -972,6 +972,8 @@ html { overflow-x: clip; }
 .subcat-split td span { display: block; min-width: 30px; padding: 7px 4px; border-radius: 5px; font-weight: 600; }
 .subcat-split td span.zero { color: var(--text3); font-weight: 400; }
 .subcat-split tr.untagged > * { color: var(--yellow-text); }
+.subcat-split tr.sub > * { color: var(--text3); font-weight: 400; font-size: 12px; }
+.subcat-split tr.sub > :first-child { padding-left: 14px; }
 .subcat-split tr.total > * { font-weight: 800; border-bottom: 0; padding-top: 10px; }
 
 /* ── CONTENT CALENDAR (month + week) ── */
@@ -2809,6 +2811,12 @@ function parseSheetData(raw) {
         const mc = hdrs.findIndex(h => h === 'MONTH');
         const tc = hdrs.findIndex(h => h === 'TOTAL');
         const dc = hdrs.findIndex(h => h === 'DESKTOP'), lc = hdrs.findIndex(h => h === 'LTS');
+        // Optional columns such as "TAMMY DESKTOP" and "ANA LTS" say who made the ads
+        const adCols = hdrs.map((h, c) => {
+          const [, who, key] = h.match(/^(.+?)\s+(DESKTOP|LTS)$/) || [];
+          const creator = who && ACTIVE_CREATORS.find(n => (n.toUpperCase() + ' ').startsWith(who + ' '));
+          return creator && { c, creator, key: key.toLowerCase() };
+        }).filter(Boolean);
         if (mc !== -1 && tc !== -1) {
           for (let i = hi+1; i < ads.length; i++) {
             const row = ads[i];
@@ -2818,7 +2826,8 @@ function parseSheetData(raw) {
             if (result[month]) {
               result[month].kpi_submitted = result[month].videos + adsTotal;
               const n = c => c === -1 ? 0 : parseInt((row[c]||'0').toString().replace(/,/g,''),10)||0;
-              result[month].campaign_ads = { desktop: n(dc), lts: n(lc), total: adsTotal };
+              result[month].campaign_ads = { desktop: n(dc), lts: n(lc), total: adsTotal, by: {} };
+              adCols.forEach(a => { (result[month].campaign_ads.by[a.creator] ??= { desktop: 0, lts: 0 })[a.key] += n(a.c); });
             }
           }
         }
@@ -6160,7 +6169,8 @@ function rerenderTaggedViews_() {
 }
 
 // ── Sub-categories tab: posted videos per sub-category vs the monthly target ────
-// Ads typed into the CAMPAIGN ADS sheet tab; they count as Campaign but have no creator
+// Ads typed into the CAMPAIGN ADS sheet tab; they count as Campaign.
+// Who made them comes from the sheet's per-creator columns, when filled in
 function campaignAdsOf_(month) {
   if (month === 'ALL_YEAR') return Object.keys(DATA).filter(m => m !== 'ALL_YEAR').reduce((t, m) => t + campaignAdsOf_(m), 0);
   return DATA[month]?.campaign_ads?.total || 0;
@@ -6168,6 +6178,11 @@ function campaignAdsOf_(month) {
 function campaignAdsByOf_(month, key) {
   if (month === 'ALL_YEAR') return Object.keys(DATA).filter(m => m !== 'ALL_YEAR').reduce((t, m) => t + campaignAdsByOf_(m, key), 0);
   return DATA[month]?.campaign_ads?.[key] || 0;
+}
+function campaignAdsMadeBy_(month, creator) {
+  const months = month === 'ALL_YEAR' ? Object.keys(DATA).filter(m => m !== 'ALL_YEAR') : [month];
+  const sum = key => months.reduce((t, m) => t + (DATA[m]?.campaign_ads?.by?.[creator]?.[key] || 0), 0);
+  return { desktop: sum('desktop'), lts: sum('lts') };
 }
 
 function renderSubCategories() {
@@ -6209,17 +6224,22 @@ function renderSubcatSplit_(month, vids) {
     people.appendChild(b);
   });
 
+  const adsTotal = a => a.desktop + a.lts;
   const cols = byMonth
-    ? months.map(m => ({ label: titleCase(m).slice(0, 3), vids: ((DATA[m] || {}).all_videos || []).filter(v => !subcatSplitPerson || v.creator === subcatSplitPerson), ads: subcatSplitPerson ? 0 : campaignAdsOf_(m) }))
-    : creatorsOf(vids).map(name => ({ label: name, vids: vids.filter(v => v.creator === name), ads: 0 }));
+    ? months.map(m => ({ label: titleCase(m).slice(0, 3), vids: ((DATA[m] || {}).all_videos || []).filter(v => !subcatSplitPerson || v.creator === subcatSplitPerson), ads: subcatSplitPerson ? adsTotal(campaignAdsMadeBy_(m, subcatSplitPerson)) : campaignAdsOf_(m) }))
+    : [...new Set([...creatorsOf(vids), ...ACTIVE_CREATORS.filter(n => adsTotal(campaignAdsMadeBy_(month, n)))])].sort().map(name => {
+      const made = campaignAdsMadeBy_(month, name);
+      return { label: name, vids: vids.filter(v => v.creator === name), made, ads: adsTotal(made) };
+    });
   if (!byMonth && campaignAdsOf_(month)) {
-    cols.push({ label: 'Desktop', vids: [], ads: campaignAdsByOf_(month, 'desktop') });
-    cols.push({ label: 'LTS', vids: [], ads: campaignAdsByOf_(month, 'lts') });
+    const left = key => Math.max(0, campaignAdsByOf_(month, key) - cols.reduce((t, c) => t + c.made[key], 0));
+    const made = { desktop: left('desktop'), lts: left('lts') };
+    if (adsTotal(made)) cols.push({ label: 'No creator set', vids: [], made, ads: adsTotal(made) });
   }
   document.getElementById('subcatSplitTitle').textContent = byMonth ? `${subcatSplitPerson || 'Everyone'} per month` : `${month === 'ALL_YEAR' ? 'All Year' : titleCase(month)} by creator`;
   const showTarget = !byMonth && month !== 'ALL_YEAR'; // targets are for the whole team, per month
   document.getElementById('subcatSplitNote').textContent = (byMonth && subcatSplitPerson
-    ? 'Posted videos in the Video Log. Campaign Ads have no creator in the sheet, so they are only under Everyone.'
+    ? 'Posted videos in the Video Log, plus Campaign Ads marked with this creator in the sheet.'
     : 'Posted videos in the Video Log, plus Campaign Ads (Desktop, LTS) from the sheet under Campaign.')
     + (showTarget ? ' Total is posted / team target.' : '') + (videoTagsLoaded ? '' : ' Tags are still loading, so counts may change.');
 
@@ -6227,13 +6247,16 @@ function renderSubcatSplit_(month, vids) {
   const rows = names.map(name => cols.map(c => c.vids.filter(v => subCategoryOf_({ subCategory: videoSubCategory_(v) }) === name).length + (name === 'Campaign' ? c.ads : 0)));
   const max = Math.max(1, ...rows.slice(0, -1).flat());
   const sum = list => list.reduce((t, n) => t + n, 0);
+  // Breakdown of the Campaign row above it, so these are not added to All videos again
+  const adRow = (label, key) => { const ns = cols.map(c => c.made[key]); return `<tr class="sub"><th scope="row">${label}</th>${ns.map(n => `<td>${n}</td>`).join('')}<td>${sum(ns)}</td></tr>`; };
+  const adRows = !byMonth && cols.some(c => c.ads) ? adRow('Desktop ads', 'desktop') + adRow('Laptop ads (LTS)', 'lts') : '';
   document.getElementById('subcatSplitTable').innerHTML = !cols.length ? '<tbody><tr><td>No videos yet.</td></tr></tbody>' : `
     <thead><tr><th scope="col">Sub-category</th>${cols.map(c => `<th scope="col">${esc(c.label)}</th>`).join('')}<th scope="col">Total</th></tr></thead>
     <tbody>${rows.map((row, i) => {
       const untagged = names[i] === SUB_CATEGORY_UNASSIGNED;
       const goal = showTarget && !untagged ? SUB_CATEGORIES[i].target : 0;
       return `<tr${untagged ? ' class="untagged"' : ''}><th scope="row">${untagged ? 'Not tagged yet' : esc(names[i].replace(/ \(.*\)/, ''))}</th>${row.map(n =>
-        `<td><span${n ? (untagged ? '' : ` style="background:rgba(98,177,52,${(0.1 + 0.38 * n / max).toFixed(2)});"`) : ' class="zero"'}>${n}</span></td>`).join('')}<td${goal && sum(row) >= goal ? ' class="met"' : ''}>${sum(row)}${goal ? `<small> / ${goal}</small>` : ''}</td></tr>`;
+        `<td><span${n ? (untagged ? '' : ` style="background:rgba(98,177,52,${(0.1 + 0.38 * n / max).toFixed(2)});"`) : ' class="zero"'}>${n}</span></td>`).join('')}<td${goal && sum(row) >= goal ? ' class="met"' : ''}>${sum(row)}${goal ? `<small> / ${goal}</small>` : ''}</td></tr>${names[i] === 'Campaign' ? adRows : ''}`;
     }).join('')}
     <tr class="total"><th scope="row">All videos</th>${cols.map(c => `<td>${c.vids.length + c.ads}</td>`).join('')}<td>${sum(cols.map(c => c.vids.length + c.ads))}${showTarget ? `<small> / ${sum(SUB_CATEGORIES.map(c => c.target))}</small>` : ''}</td></tr></tbody>`;
 }
