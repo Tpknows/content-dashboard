@@ -2200,6 +2200,7 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
         <option value="TRUST">Trust</option>
         <option value="ASPIRATION">Aspiration</option>
       </select>
+      <select class="filter-select" id="subcatFilter" aria-label="Sub-category" onchange="renderMonthlyResults()"></select>
       <select class="filter-select" id="winFilter" onchange="renderMonthlyResults()">
         <option value="">All Videos</option>
         <option value="win">Winning Only</option>
@@ -3368,11 +3369,19 @@ function renderMonthlyResults() {
   `;
 
   populateCreatorFilter(d.all_videos);
+  const subOf = v => subCategoryOf_({ subCategory: videoSubCategory_(v) });
+  const subSel = document.getElementById('subcatFilter'), subF = subSel.value;
+  const subOpt = (value, label) => `<option value="${progressEsc_(value)}">${progressEsc_(label)}</option>`;
+  subSel.innerHTML = subOpt('', 'All Sub-categories')
+    + subOpt(SUB_CATEGORY_UNASSIGNED, `Not tagged yet (${d.all_videos.filter(v => subOf(v) === SUB_CATEGORY_UNASSIGNED).length})`)
+    + SUB_CATEGORIES.map(c => subOpt(c.name, c.name)).join('');
+  subSel.value = subF;
 
   let vids = [...d.all_videos];
   if (search)   vids = vids.filter(v => v.title.toLowerCase().includes(search) || v.creator.toLowerCase().includes(search));
   if (creatorF) vids = vids.filter(v => v.creator === creatorF);
   if (pillarF)  vids = vids.filter(v => v.pillar === pillarF);
+  if (subF)     vids = vids.filter(v => subOf(v) === subF);
   if (winF === 'win') vids = vids.filter(v => v.winning);
   if (winF === 'ai')  vids = vids.filter(v => v.ai);
 
@@ -6270,7 +6279,10 @@ function untaggedVideos_(month) {
 function goTagVideos_() {
   const n = document.getElementById('untagNotice');
   if (n) n.remove();
+  ['resultsSearch', 'creatorFilter', 'pillarFilter', 'winFilter'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('subcatFilter').value = SUB_CATEGORY_UNASSIGNED;
   switchTab('monthly');
+  renderMonthlyResults();
 }
 function notifyUntagged_() {
   if (!videoTagsReady) return;
