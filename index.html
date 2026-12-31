@@ -993,6 +993,16 @@ html { overflow-x: clip; }
   .vs-bar { flex: none; width: 100%; height: 6px; }
 }
 
+.vs-tiphead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.vs-tiphead .vs-h3 { margin: 0; }
+.vs-tiphead button { font: inherit; font-size: 13px; font-weight: 700; padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: #0b0b0b; cursor: pointer; }
+.vs-tiphead button:disabled { opacity: 0.55; cursor: default; }
+.vs-tipcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px; }
+.vs-tipcols h4 { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.vs-tipcols dt { font-size: 12px; font-weight: 700; color: var(--accent-text); margin-top: 10px; }
+.vs-tipcols dd { margin: 2px 0 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+.vs-learn { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.5; color: var(--text); }
+
 .subcat-split { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text); }
 .subcat-split th { font-size: 12px; font-weight: 700; color: var(--text3); padding: 8px 4px; border-bottom: 1px solid var(--border2); text-align: center; }
 .subcat-split td { padding: 4px; border-bottom: 1px solid var(--border); text-align: center; }
@@ -2313,6 +2323,10 @@ button[onclick="manualRefresh()"]:hover { background: var(--surface2) !important
       <div id="vsBoard"></div>
     </div>
     <div class="card" style="margin-bottom:16px;">
+      <div class="vs-tiphead"><h3 class="vs-h3">AI tips</h3><button type="button" id="vsTipsBtn" onclick="askVersusTips_()">Get AI tips</button></div>
+      <div id="vsTips" aria-live="polite"></div>
+    </div>
+    <div class="card" style="margin-bottom:16px;">
       <h3 class="vs-h3">Hook rate by hook type</h3>
       <div id="vsHooks" style="overflow-x:auto;"></div>
     </div>
@@ -3251,6 +3265,92 @@ function versusStats_(vids) {
     hook: rate('hook_rate'), hold: rate('hold_rate')
   };
 }
+// AI tips for the two creators on the scoreboard: on demand, kept per month + pair until the page reloads.
+let versusTips = {};
+const versusTipKey_ = (month, a, b) => month + '|' + [a, b].sort().join('|');
+function versusPrompt_(month, names, all) {
+  // Names are employees' personal data (Data Privacy Act): Gemini only ever sees "Creator 1/2"
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const parts = names.flatMap((n, i) => [n, n.split(' ')[0]].map(x => [x, i + 1])); // full name first, then first name
+  const mask = s => parts.reduce((t, [x, i]) => t.replace(new RegExp('\\b' + reEsc(x) + '\\b', 'gi'), 'Creator ' + i), String(s || ''));
+  const p = n => n === null ? 'no data' : (Math.round(n * 10) / 10) + '%';
+  const block = names.map((name, i) => {
+    const vids = all.filter(v => v.creator === name), s = versusStats_(vids);
+    const types = [...new Set(vids.map(v => v.hookType).filter(Boolean))].map(t => {
+      const l = vids.filter(v => v.hookType === t), x = versusStats_(l);
+      return `${t}: ${l.length} videos, typical views ${fmt(x.median)}, hook ${p(x.hook)}, hold ${p(x.hold)}`;
+    }).join('; ') || 'no tags';
+    const rows = [...vids].sort((a, b) => b.views - a.views).map(v => {
+      const isNew = v.dateTimestamp && Date.now() - v.dateTimestamp < 7 * 864e5;
+      return '- ' + [v.title.replace(/#\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 120), v.hookType, fmt(v.views) + ' views',
+        'hook ' + p(v.hook_rate || null), 'hold ' + p(v.hold_rate > 0 && v.hold_rate < 100 ? v.hold_rate : null), isNew ? 'NEW' : ''].filter(Boolean).join(' | ');
+    }).join('\n');
+    return `CREATOR ${i + 1}: ${s.videos} videos, typical (median) views ${fmt(s.median)}, ${s.wins} of ${s.videos} hit 50K views, hook rate ${p(s.hook)}, hold rate ${p(s.hold)}\nBy hook type: ${types}\nVideos:\n${rows}`;
+  }).join('\n\n');
+  return mask(`You coach two content creators at EasyPC, a Philippine PC retailer posting Facebook reels. Period: ${month}. Use ONLY the data below.
+
+${block}
+
+hook rate = % who stayed past 3 seconds. hold rate = % who kept watching after the hook. NEW = posted under 7 days ago, views still growing, so never call it a miss.
+
+RULES:
+- Coach, do not judge. Never say one creator is better. Creators have different video counts, so never compare total views.
+- The reader already sees the numbers. Explain which topic, promise or wording in the titles made people stop or stay, and what to film next.
+- strength and fix must be about TOPIC, not hook type: compare the topics of the top 5 videos with the topics of the bottom 5 that are not NEW, and name 2 or 3 of those videos with their views. Mention hook type only as extra support.
+- You did not watch the videos. Judge only titles and numbers. If a cause is your reading, start it with "Likely".
+- A pattern needs 3 or more videos. With fewer, write "early sign". Do not build advice on one viral video.
+- Copy numbers exactly as written. Never invent a number, title, price, sale or product fact.
+- Refer to a video by a short part of its title in quotes.
+- try_next must name a specific topic and format. Banned because too vague: "improve the hook", "make it engaging", "be consistent".
+- opening_line: natural spoken Taglish, like the titles. No greeting or filler first, no story opening, no skit, no meme, no "illegal to know", no promo without a tip. Never recommend a Story Hook or double-digit sale dates.
+- Everything except opening_line is plain business English, one sentence, max 30 words.
+
+Respond with ONLY valid JSON, no markdown:
+{"creator_1":{"strength":"","fix":"","try_next":"","opening_line":""},"creator_2":{"strength":"","fix":"","try_next":"","opening_line":""},"learn":"one thing each can borrow from the other"}`);
+}
+async function askVersusTips_() {
+  const month = document.getElementById('monthSelect').value;
+  const names = [document.getElementById('vsA').dataset.shown, document.getElementById('vsB').dataset.shown];
+  const key = versusTipKey_(month, ...names);
+  versusTips[key] = { loading: true };
+  renderVersusTips_();
+  try {
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'insights', prompt: versusPrompt_(month, names, getVideos(month)) })
+    });
+    const ai = JSON.parse((await res.text()).replace(/```json|```/g, '').trim());
+    if (ai.error) throw new Error(ai.error);
+    if (!ai.creator_1 || !ai.creator_2) throw new Error('incomplete answer');
+    versusTips[key] = { names, ai };
+  } catch (e) {
+    console.error('Head to Head tips:', e);
+    versusTips[key] = { error: /503|429|high demand|overloaded/i.test(e.message) ? 'Gemini is busy. Try again in a few minutes.' : 'The AI answer did not come through. Try again.' };
+  }
+  renderVersusTips_();
+}
+function renderVersusTips_() {
+  const esc = progressEsc_, box = document.getElementById('vsTips'), btn = document.getElementById('vsTipsBtn');
+  const a = document.getElementById('vsA').dataset.shown, b = document.getElementById('vsB').dataset.shown;
+  const month = document.getElementById('monthSelect').value, vids = getVideos(month);
+  const ready = [a, b].every(n => vids.some(v => v.creator === n));
+  const t = versusTips[versusTipKey_(month, a, b)] || {};
+  btn.disabled = !ready || !!t.loading;
+  btn.textContent = t.loading ? 'Reading the videos...' : t.ai ? 'Refresh tips' : 'Get AI tips';
+  if (!t.ai) {
+    box.innerHTML = `<div class="bar-list-empty">${esc(t.error || (t.loading ? 'This can take a minute or two.' : ready ? 'Gemini reads both creators\' videos for this period and suggests what each can try next.' : 'Both creators need videos in this period.'))}</div>`;
+    return;
+  }
+  const real = s => esc(String(s || '').replace(/Creator ([12])\b/gi, (m, i) => t.names[i - 1].split(' ')[0]));
+  const col = name => {
+    const x = t.ai['creator_' + (t.names.indexOf(name) + 1)];
+    const line = (label, v) => v ? `<dt>${label}</dt><dd>${real(v)}</dd>` : '';
+    return `<div><h4>${esc(name)}</h4><dl>${line('Working', x.strength)}${line('To fix', x.fix)}${line('Try next', x.try_next)}${line('Sample opening', x.opening_line)}</dl></div>`;
+  };
+  box.innerHTML = `<div class="vs-tipcols">${col(a)}${col(b)}</div>${t.ai.learn ? `<div class="vs-learn"><b>Learn from each other</b> ${real(t.ai.learn)}</div>` : ''}
+    <div class="vs-note" style="text-align:left;margin-top:12px;">AI reads titles and numbers only, not the videos themselves. Check before you act on it.</div>`;
+}
+
 function renderVersus() {
   const esc = progressEsc_, month = document.getElementById('monthSelect').value;
   const all = getVideos(month), of = name => all.filter(v => v.creator === name);
@@ -3288,6 +3388,8 @@ function renderVersus() {
     ${missing.length ? '' : `<div class="vs-note">${esc(note)}</div>`}
     <div class="vs-group">Per video (decides the lead)</div>${perVideo.map(r => row(true, r)).join('')}
     <div class="vs-group">For context (not scored)</div>${volume.map(r => row(false, r)).join('')}`;
+
+  renderVersusTips_();
 
   const types = [...new Set([...of(A), ...of(B)].map(v => v.hookType).filter(Boolean))]
     .map(t => ({ t, a: of(A).filter(v => v.hookType === t), b: of(B).filter(v => v.hookType === t) }))
